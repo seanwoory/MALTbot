@@ -218,7 +218,7 @@ def build_dgl_graph(structure: Structure, cutoff: float, max_neighbors: int):
 def build_dgl_graph_with_adaptive_cutoff(structure: Structure, cutoff: float, max_neighbors: int):
     last_err = None
     for c in [cutoff, max(cutoff, 10.0), max(cutoff, 20.0)]:
-        # try:
+        try:
             return build_dgl_graph(structure, c, max_neighbors), c
         except Exception as e:
             last_err = e
