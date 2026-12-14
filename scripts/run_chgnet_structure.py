@@ -31,11 +31,14 @@ except ImportError:
     CHGNet = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backbones import resolve_backbone  # noqa: E402
 from energy_alignment import (  # noqa: E402
     ALIGNMENT_MODES,
     AlignmentModel,
     composition_fractions,
+    compute_metrics,
     fit_alignment,
+    nested_fixed_val_indices,
     record_eligibility,
     resolve_fractions,
 )
@@ -60,6 +63,7 @@ class TrainConfig:
     strict_failures: bool = False
     max_nan_ratio: float = 0.05
     num_workers: int = 0
+    alignment_shuffle_seed: int = 1234
 
 
 def set_seed(seed: int) -> None:
@@ -365,6 +369,7 @@ def train_one_fold(
     ckpt_path: Path,
     train_compositions: list[dict[str, float]] | None = None,
     split_seed: int = 42,
+    fixed_val_positions: list[int] | None = None,
 ) -> dict:
     """Train one fold; return diagnostics incl. split indices and alignment.
 
@@ -379,13 +384,29 @@ def train_one_fold(
         "best_val_mae": None,
         "best_epoch": None,
         "epochs_run": 0,
+        "val_metrics": None,
+        "dummy_val_mae": None,
+        "trainable_params": None,
+        "total_params": None,
+        "wall_time_sec": None,
     }
+    fold_t0 = time.perf_counter()
     n = len(train_refs)
-    rng = np.random.RandomState(split_seed)
-    idx = rng.permutation(n)
-    val_n = max(1, int(cfg.val_ratio * n)) if n > 1 else 0
-    val_idx = idx[:val_n]
-    tr_idx = idx[val_n:] if len(idx[val_n:]) > 0 else idx[:val_n]
+    if fixed_val_positions is not None:
+        # Fixed validation set shared across scaling points (see
+        # energy_alignment.nested_fixed_val_indices); positions index into
+        # the selected train pool passed in by the caller.
+        val_set = set(int(i) for i in fixed_val_positions)
+        val_idx = np.array(sorted(val_set), dtype=int)
+        tr_idx = np.array([i for i in range(n) if i not in val_set], dtype=int)
+        if len(tr_idx) == 0 or len(val_idx) == 0:
+            raise ValueError("fixed_val_positions leaves empty train or val split")
+    else:
+        rng = np.random.RandomState(split_seed)
+        idx = rng.permutation(n)
+        val_n = max(1, int(cfg.val_ratio * n)) if n > 1 else 0
+        val_idx = idx[:val_n]
+        tr_idx = idx[val_n:] if len(idx[val_n:]) > 0 else idx[:val_n]
     diagnostics["inner_train_positions"] = [int(i) for i in tr_idx]
     diagnostics["inner_val_positions"] = [int(i) for i in val_idx]
     diagnostics["n_inner_train"] = int(len(tr_idx))
@@ -393,23 +414,65 @@ def train_one_fold(
 
     compositions = train_compositions or [{} for _ in range(n)]
 
+    tr_refs0 = [train_refs[i] for i in tr_idx]
+    tr_targets0 = [train_targets[i] for i in tr_idx]
+    tr_compositions0 = [compositions[i] for i in tr_idx]
+    va_refs0 = [train_refs[i] for i in val_idx]
+    va_targets0 = [train_targets[i] for i in val_idx]
+    va_compositions0 = [compositions[i] for i in val_idx]
+    diagnostics["dummy_val_mae"] = float(
+        np.mean(np.abs(np.asarray(va_targets0, dtype=float) - np.mean(tr_targets0)))
+    )
+    diagnostics["total_params"] = int(sum(p.numel() for p in model.parameters()))
+    diagnostics["trainable_params"] = 0
+
     if cfg.mode == "pretrained" or cfg.epochs == 0:
-        # Zero-shot: fit alignment on the whole selected train pool (there is
-        # no model selection), still never on test.
-        if cfg.alignment_mode in ("scalar", "atomref"):
+        # Zero-shot (H1): no gradient training.  Alignment is fit on the
+        # inner train split only and scored on the held-out validation set,
+        # so the fit size is exactly len(tr_idx) and val is never fit on.
+        alignment = AlignmentModel(mode=cfg.alignment_mode)
+        if cfg.alignment_mode in ("scalar", "atomref", "shuffled_atomref"):
             base_pred, pred_diag = run_predict_on_refs(
-                model, train_refs, cache, device, cfg.batch_size,
+                model, tr_refs0, cache, device, cfg.batch_size,
                 return_diagnostics=True,
             )
             diagnostics["alignment_fit_prediction"] = pred_diag
             alignment = fit_alignment(
                 cfg.alignment_mode,
-                compositions,
-                np.asarray(train_targets, dtype=float) - base_pred,
+                tr_compositions0,
+                np.asarray(tr_targets0, dtype=float) - base_pred,
                 ridge=cfg.alignment_ridge,
+                shuffle_seed=cfg.alignment_shuffle_seed,
             )
-            diagnostics["alignment"] = alignment.to_dict()
-            diagnostics["_alignment_model"] = alignment
+            print(
+                f"ALIGNMENT mode={alignment.mode} fit_n={alignment.fit_n} "
+                f"residual_mae {alignment.fit_residual_mae_before:.6f} -> "
+                f"{alignment.fit_residual_mae_after:.6f}"
+            )
+        diagnostics["alignment"] = alignment.to_dict()
+        diagnostics["_alignment_model"] = alignment
+        va_pred, va_diag = run_predict_on_refs(
+            model, va_refs0, cache, device, cfg.batch_size,
+            return_diagnostics=True,
+        )
+        va_pred = va_pred + alignment.correction(va_compositions0)
+        diagnostics["val_prediction"] = va_diag
+        diagnostics["val_metrics"] = compute_metrics(
+            va_targets0, va_pred, va_compositions0
+        )
+        diagnostics["best_val_mae"] = diagnostics["val_metrics"]["mae"]
+        diagnostics["_val_pred"] = [float(v) for v in va_pred]
+        diagnostics["_val_true"] = [float(v) for v in va_targets0]
+        diagnostics["best_epoch"] = 0
+        diagnostics["wall_time_sec"] = time.perf_counter() - fold_t0
+        history_csv.parent.mkdir(parents=True, exist_ok=True)
+        with history_csv.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(
+                f,
+                fieldnames=["epoch", "train_loss", "val_loss", "val_mae", "val_nan", "failed_train_batches"],
+            )
+            w.writeheader()
+        print(f"ZERO_SHOT val_mae={diagnostics['best_val_mae']:.6f} fit_n={alignment.fit_n}")
         return diagnostics
 
     if cfg.freeze_backbone:
@@ -430,7 +493,7 @@ def train_one_fold(
     # Fit energy-reference alignment on inner-train residuals only, then
     # train against shifted targets y - c(composition).
     alignment = AlignmentModel(mode=cfg.alignment_mode)
-    if cfg.alignment_mode in ("scalar", "atomref"):
+    if cfg.alignment_mode in ("scalar", "atomref", "shuffled_atomref"):
         base_pred, pred_diag = run_predict_on_refs(
             model, tr_refs, cache, device, cfg.batch_size,
             return_diagnostics=True,
@@ -441,6 +504,7 @@ def train_one_fold(
             tr_compositions,
             np.asarray(tr_targets_raw, dtype=float) - base_pred,
             ridge=cfg.alignment_ridge,
+            shuffle_seed=cfg.alignment_shuffle_seed,
         )
         print(
             f"ALIGNMENT mode={alignment.mode} fit_n={alignment.fit_n} "
@@ -465,6 +529,11 @@ def train_one_fold(
         collate_fn=collate_or_fallback,
         num_workers=cfg.num_workers,
     )
+
+    diagnostics["trainable_params"] = int(
+        sum(p.numel() for p in model.parameters() if p.requires_grad)
+    )
+    diagnostics["total_params"] = int(sum(p.numel() for p in model.parameters()))
 
     criterion = nn.HuberLoss()
     optimizer = optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=cfg.lr, weight_decay=cfg.weight_decay)
@@ -553,6 +622,17 @@ def train_one_fold(
 
     if ckpt_path.exists():
         model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=False))
+    final_val_pred, final_val_diag = run_predict_on_refs(
+        model, va_refs, cache, device, cfg.batch_size, return_diagnostics=True
+    )
+    final_val_pred = final_val_pred + va_shifts
+    diagnostics["val_prediction"] = final_val_diag
+    diagnostics["val_metrics"] = compute_metrics(
+        va_targets, final_val_pred, va_compositions
+    )
+    diagnostics["_val_pred"] = [float(v) for v in final_val_pred]
+    diagnostics["_val_true"] = [float(v) for v in va_targets]
+    diagnostics["wall_time_sec"] = time.perf_counter() - fold_t0
     return diagnostics
 
 
@@ -609,6 +689,19 @@ def main():
         raise ValueError(f"alignment_mode must be one of {ALIGNMENT_MODES}")
     record_mode = str(extras.get("record_mode", train_dict.get("record_mode", "auto")))
     split_seed = int(extras.get("split_seed", train_dict.get("split_seed", seed)))
+    # Scaling protocol: exact inner-train size + one fixed validation set
+    # shared by every N (nested subsets).  skip_test_eval keeps the test set
+    # untouched (not even cached) until the single final evaluation.
+    train_pool_size = extras.get("train_pool_size", train_dict.get("train_pool_size"))
+    train_pool_size = int(train_pool_size) if train_pool_size is not None else None
+    fixed_val_size = extras.get("fixed_val_size", train_dict.get("fixed_val_size"))
+    fixed_val_size = int(fixed_val_size) if fixed_val_size is not None else None
+    if (train_pool_size is None) != (fixed_val_size is None):
+        raise ValueError("train_pool_size and fixed_val_size must be set together")
+    skip_test_eval = bool(extras.get("skip_test_eval", train_dict.get("skip_test_eval", False)))
+    backbone = resolve_backbone(extras.get("backbone", train_dict.get("backbone", "chgnet")))
+    if skip_test_eval and record_mode == "require":
+        raise ValueError("skip_test_eval is incompatible with record_mode=require")
 
     cfg = TrainConfig(
         epochs=int(train_dict.get("epochs", 20)),
@@ -624,6 +717,7 @@ def main():
         strict_failures=bool(extras.get("strict_failures", train_dict.get("strict_failures", False))),
         max_nan_ratio=float(extras.get("max_nan_ratio", train_dict.get("max_nan_ratio", 0.05))),
         num_workers=int(extras.get("num_workers", train_dict.get("num_workers", 0))),
+        alignment_shuffle_seed=int(extras.get("alignment_shuffle_seed", train_dict.get("alignment_shuffle_seed", 1234))),
     )
 
     run_name = str(cfg_raw.get("run_name", ""))
@@ -639,7 +733,9 @@ def main():
         f"test_fraction={fractions['test_fraction']} val_ratio={cfg.val_ratio} "
         f"alignment_mode={cfg.alignment_mode} strict_failures={cfg.strict_failures} "
         f"record_mode={record_mode} seed={seed} split_seed={split_seed} "
-        f"early_stopping_patience={cfg.early_stopping_patience}"
+        f"early_stopping_patience={cfg.early_stopping_patience} "
+        f"train_pool_size={train_pool_size} fixed_val_size={fixed_val_size} "
+        f"skip_test_eval={skip_test_eval}"
     )
 
     device_cfg = cfg_raw.get("runtime", {}).get("device", "auto")
@@ -722,9 +818,18 @@ def main():
         full_test_len = len(te_y)
         train_indices = list(range(full_train_len))
         test_indices = list(range(full_test_len))
+        val_indices: list[int] = []
         # Deterministic selection, independent of global RNG state.
         select_rng = np.random.RandomState(split_seed + int(fold) * 100003)
-        if data_fraction < 1.0 and full_train_len > 0:
+        if train_pool_size is not None:
+            # Nested scaling subset + fixed validation (order preserved:
+            # train block first, then the shared validation block).
+            inner_train_idx, val_indices = nested_fixed_val_indices(
+                full_train_len, train_pool_size, fixed_val_size,
+                split_seed=split_seed, fold=int(fold),
+            )
+            train_indices = inner_train_idx + val_indices
+        elif data_fraction < 1.0 and full_train_len > 0:
             keep = max(1, int(full_train_len * data_fraction))
             train_indices = sorted(select_rng.choice(full_train_len, size=keep, replace=False).tolist())
         if test_fraction < 1.0 and full_test_len > 0:
@@ -746,9 +851,11 @@ def main():
             "full_test_len": full_test_len,
             "train_indices": train_indices,
             "test_indices": test_indices,
+            "val_indices": val_indices,
         }
         all_structs.extend(tr_x)
-        all_structs.extend(te_x)
+        if not skip_test_eval:
+            all_structs.extend(te_x)
 
     print(f"Building/updating chunked graph cache (chunk_size={chunk_size}) ...")
     new_count, adaptive_count, failed_count = graph_cache.build_missing(all_structs, converter)
@@ -788,10 +895,23 @@ def main():
                 f"strict_failures: fold={fold} skipped structures "
                 f"(train={skipped_train}, test={skipped_test})"
             )
-        if len(train_pairs) == 0 or len(test_pairs) == 0:
+        if len(train_pairs) == 0 or (not skip_test_eval and len(test_pairs) == 0):
             raise RuntimeError(
                 f"fold={fold} has no usable data after cache filtering "
                 f"(train={len(train_pairs)}, test={len(test_pairs)})."
+            )
+        # Positions of the fixed validation block inside train_pairs.  Cache
+        # skips would shift positions, so strict_failures (required by the
+        # scaling configs) must already have aborted above if any occurred.
+        fixed_val_positions = None
+        if payload.get("val_indices"):
+            if skipped_train > 0:
+                raise RuntimeError(
+                    "fixed validation protocol requires zero skipped train "
+                    f"structures, got {skipped_train}"
+                )
+            fixed_val_positions = list(
+                range(len(train_pairs) - len(payload["val_indices"]), len(train_pairs))
             )
 
         print(f"EFFECTIVE_FOLD_DATA fold={fold} n_train={len(train_pairs)} n_test={len(test_pairs)}")
@@ -822,15 +942,74 @@ def main():
             ckpt_path,
             train_compositions=train_compositions,
             split_seed=split_seed,
+            fixed_val_positions=fixed_val_positions,
         )
         alignment_model = diagnostics.pop("_alignment_model", AlignmentModel(mode=cfg.alignment_mode))
+        val_pred_list = diagnostics.pop("_val_pred", None)
+        val_true_list = diagnostics.pop("_val_true", None)
+        if val_pred_list is not None and val_true_list is not None:
+            val_preds_csv = out_dir / f"preds_val_fold_{fold_tag}.csv"
+            with val_preds_csv.open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["position", "y_true", "y_pred"])
+                for pos, (yt, yp) in enumerate(zip(val_true_list, val_pred_list)):
+                    w.writerow([pos, yt, yp])
 
+        if skip_test_eval:
+            # Validation-only run: test set stays untouched for the single
+            # final evaluation.  Headline metric is validation MAE.
+            preds = np.array([], dtype=float)
+            diagnostics["test_prediction"] = None
+            diagnostics["test_metrics"] = None
+            diagnostics["skipped_train"] = skipped_train
+            diagnostics["skipped_test"] = 0
+            fold_diagnostics[str(fold)] = diagnostics
+            val_mae = (diagnostics.get("val_metrics") or {}).get("mae")
+            fold_mae[fold] = float(val_mae) if val_mae is not None else float("inf")
+            fold_record_meta[str(fold)] = {
+                "matbench_recorded": False,
+                "record_skip_reason": "skip_test_eval (validation-only run)",
+                "record_mode": record_mode,
+                "full_test_len": int(payload.get("full_test_len", 0)),
+                "effective_test_len": 0,
+                "skipped_test": 0,
+                "nan_count": 0,
+            }
+            split_payload = {
+                "fold": fold,
+                "seed": seed,
+                "split_seed": split_seed,
+                "data_fraction": data_fraction,
+                "test_fraction": test_fraction,
+                "full_train_len": payload["full_train_len"],
+                "full_test_len": payload["full_test_len"],
+                "selected_train_indices": payload["train_indices"],
+                "fixed_val_indices": payload.get("val_indices") or None,
+                "train_pool_size": train_pool_size,
+                "fixed_val_size": fixed_val_size,
+                "skip_test_eval": True,
+                "selected_test_indices": None,
+                "selected_test_ids": None,
+                "inner_train_positions": diagnostics.get("inner_train_positions"),
+                "inner_val_positions": diagnostics.get("inner_val_positions"),
+                "selection_metric": "inner_validation_mae",
+                "test_used_for_selection": False,
+                "test_evaluated": False,
+            }
+            (out_dir / f"split_fold_{fold_tag}.json").write_text(
+                json.dumps(split_payload, indent=2), encoding="utf-8"
+            )
+            print(f"Fold {fold} validation MAE: {fold_mae[fold]:.6f} (test skipped)")
+            continue
         preds, pred_diag = run_predict_on_refs(
             model, test_refs, graph_cache, device, cfg.batch_size,
             return_diagnostics=True,
         )
         preds = preds + alignment_model.correction(test_compositions)
         diagnostics["test_prediction"] = pred_diag
+        diagnostics["test_metrics"] = compute_metrics(
+            test_targets, preds, test_compositions
+        )
         diagnostics["skipped_train"] = skipped_train
         diagnostics["skipped_test"] = skipped_test
         # Persist exact split provenance for reproducibility.
@@ -843,6 +1022,10 @@ def main():
             "full_train_len": payload["full_train_len"],
             "full_test_len": payload["full_test_len"],
             "selected_train_indices": payload["train_indices"],
+            "fixed_val_indices": payload.get("val_indices") or None,
+            "train_pool_size": train_pool_size,
+            "fixed_val_size": fixed_val_size,
+            "skip_test_eval": skip_test_eval,
             "selected_test_indices": payload["test_indices"],
             "selected_test_ids": payload["test_ids"],
             "inner_train_positions": diagnostics.get("inner_train_positions"),
@@ -955,6 +1138,11 @@ def main():
         "num_workers": cfg.num_workers,
         "early_stopping_patience": cfg.early_stopping_patience,
         "ignored_legacy_keys": fractions["ignored_legacy_keys"],
+        "train_pool_size": train_pool_size,
+        "fixed_val_size": fixed_val_size,
+        "skip_test_eval": skip_test_eval,
+        "alignment_shuffle_seed": cfg.alignment_shuffle_seed,
+        "backbone": backbone["name"],
         "selection_metric": "inner_validation_mae",
         "test_used_for_selection": False,
     }
@@ -972,6 +1160,8 @@ def main():
             "record_mode": record_mode,
             "selection_metric": "inner_validation_mae",
             "test_used_for_selection": False,
+            "test_evaluated": not skip_test_eval,
+            "headline_metric_split": "validation" if skip_test_eval else "test",
         },
         "fold_diagnostics": fold_diagnostics,
         "versions": {
@@ -983,7 +1173,8 @@ def main():
             "numpy": np.__version__,
         },
         "metrics": {
-            "metric_name": "MAE",
+            "metric_name": "validation_MAE" if skip_test_eval else "MAE",
+            "metric_split": "validation" if skip_test_eval else "test",
             "metric_value": mean_mae,
             "fold_scores": fold_mae,
             "mean": mean_mae,

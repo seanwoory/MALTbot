@@ -1,0 +1,26 @@
+name: perf_orb_v2_fullft_full
+enabled: false
+task:
+  name: matbench_mp_e_form
+  folds: ['fold_0']
+model_config: perf_orb_v2_fullft_full
+note: "Performance: ORB-V2 full fine-tune via MatterTune, full data (adapter pending, see scripts/backbones.py)"
+runner: chgnet_structure
+seed: 42
+params:
+  backbone: orb_v2
+  epochs: 10
+  lr: 1e-5
+  batch_size: 64
+  freeze_backbone: false
+  train_pool_size: 101202
+  fixed_val_size: 5000
+  split_seed: 42
+  alignment_mode: atomref
+  alignment_ridge: 1.0e-6
+  strict_failures: true
+  max_nan_ratio: 0.0
+  record_mode: never
+  skip_test_eval: true
+  cache_location: local
+  early_stopping_patience: 5

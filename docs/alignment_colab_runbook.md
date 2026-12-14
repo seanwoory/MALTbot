@@ -1,95 +1,96 @@
-# A안 Colab 실행 런북 — AtomRef/offset 정렬 ablation (fold 0)
+# Colab 실행 런북 — 성능이 주인공, 정렬은 메커니즘 (fold 0)
 
-목표: CHGNet을 formation energy(`matbench_mp_e_form`)로 전이할 때 에너지 기준
-정렬 방식이 데이터 효율을 어떻게 바꾸는지 fold 0에서 검증한다.
-**설정 선택은 inner validation MAE로만 한다. test MAE를 보고 설정을 바꾸지 않는다.**
+목표는 **매우 우수한 모델의 성능 수치**다. 에너지 기준 정렬(AtomRef)은
+그 성능이 왜 나오는지 설명하는 메커니즘이지, 논문의 주인공이 아니다.
+주장은 MAE 수치로 세우고, 정렬 ablation은 그 수치를 뒷받침한다.
 
-## 원칙
+**설정 선택은 고정 validation(5,000개) MAE로만 한다. test는 마지막 1회만
+평가하고, 그 전까지는 캐시조차 만들지 않는다(`skip_test_eval`).**
 
-- `GH_TOKEN` push 없음. 결과 파일만 zip으로 내려받는다.
-- `data_fraction`은 fold train pool에서 한 번만 적용된다.
-  `data_fraction=0.05` ≈ train pool 106k 중 약 5.3k 선택, 그중 90%가 inner
-  train(약 4.8k), 10%가 inner validation이다.
-- `test_fraction=1.0` 고정: test는 전체 fold를 평가한다.
-  `record_mode=never`: fold 0 ablation은 Matbench에 record하지 않는다.
-- `strict_failures=true`: 실패 batch·skip·NaN이 있으면 실행이 중단된다.
-  조용히 빠진 데이터로 만든 숫자는 쓰지 않는다.
-- 캐시는 Colab 로컬 SSD(`cache_location=local`)를 쓴다. Drive 캐시는 느리다.
+## 성능 도달 전망 (문헌 근거)
 
-## 실행 방법 (권장: 전용 노트북)
+| 경로 | 도달 가능 MAE (eV/atom) | 근거 |
+|---|---|---|
+| CHGNet frozen + AtomRef, full data | 0.03–0.06 (추정) | CHGNet MPtrj energy MAE 30 meV/atom; Matbench Discovery Eform MAE 약 0.06 |
+| CHGNet full fine-tune + AtomRef, full data | 0.025–0.04 (추정) | Huang et al. 2025: AtomRef 정렬 후 formation MAE 29.38 meV/atom (r2SCAN test) |
+| MACE-MH-1 frozen descriptor + head | 약 0.017 (주장, 미검증) | Matbench 미merge PR 주장 0.0169 (2026-03) |
+| ORB-V2 full fine-tune | 0.0094 (보고값, fold 0) | MatterTune Table 2 |
+| JMP-S full fine-tune | 0.0136 (보고값, fold 0) | MatterTune Table 2 (원 JMP-S 결과) |
+| 리더보드 Top-1 (coGN, 5-fold 평균) | 0.0170 | Matbench 공식 리더보드 |
 
-`notebooks/colab_alignment_fold0.ipynb`를 Colab에서 열고 GPU 런타임으로
-위에서 아래로 실행한다. 노트북이 하는 일:
+결론: **CHGNet만으로는 Top-1 근접이 어렵다.** 연내 Colab 예산으로
+Top-1(0.0170) 근접/돌파가 가능한 경로는 강한 백본(MACE-MH-1 descriptor
+또는 ORB-V2/JMP-S fine-tune)으로의 교체이며, CHGNet 트랙은 그 비교
+기준선이자 메커니즘(정렬) 검증용이다. 백본 선언은
+`scripts/backbones.py`에 모아 두었고, 어댑터가 없는 백본을 config에서
+고르면 조용히 CHGNet으로 대체하지 않고 명시적으로 실패한다.
 
-1. 이 브랜치(`fix/p0-alignment-pipeline`)를 clone한다.
-2. `chgnet`, `matbench`, `pymatgen`, `pyyaml`을 설치하고 버전을 출력한다.
-3. smoke 1회: `align_atomref_fold0_5k`를
-   `MALTBOT_DATA_FRACTION=0.001 MALTBOT_TEST_FRACTION=0.01 MALTBOT_EPOCHS=1`로
-   실행해 import·캐시·학습·결과 파일 생성을 확인한다.
-4. 본실험 4종을 순서대로 실행한다.
-5. `results/`와 `RESULTS.md`를 zip으로 묶어 다운로드한다.
+주의: 사전학습 백본은 Matbench 구조와 사전학습 데이터가 겹칠 수 있어
+리더보드(처음부터 학습한 모델)와 직접 순위 비교를 주장하지 않는다.
+성능 수치는 fold 0 validation/test로 명시해 보고한다.
 
-수동으로 실행하려면:
+## 성능 레버 우선순위
 
-```bash
-git clone -b fix/p0-alignment-pipeline https://github.com/seanwoory/MALTbot.git
-cd MALTbot
-pip install -q chgnet matbench pymatgen pyyaml
-python -m compileall -q scripts tests
-python tests/test_energy_alignment.py
+1. **백본 교체** — 가장 큰 레버. CHGNet 하한 약 0.03 vs ORB-V2 보고
+   0.0094. MACE-MH-1 descriptor 추출은 구조당 1회 forward라 Colab에서
+   수 시간 수준으로 추정되며, 이후 head 학습은 싸다.
+2. **데이터량** — 20k → full(101,202). frozen head는 캐시 재사용 시
+   epoch 비용이 낮아 full 학습이 가능하다.
+3. **학습 길이/조기종료** — frozen 30 epoch, patience 5. validation으로
+   멈춘다.
+4. **앙상블** — seed 3개 평균. `scripts/ensemble_preds.py`로 validation
+   예측을 평균낸다. 보통 상대 수 % 개선.
+5. **full fine-tune** — frozen보다 비싸고 이득이 불확실하다. CHGNet
+   full-data 1회로 상한을 확인한 뒤 판단한다.
 
-export MALTBOT_BATCH_RUN_NAME=align_fold0_5k
-export MALTBOT_DATE=$(TZ=Asia/Seoul date +%F)
-for exp in align_none_fold0_5k align_scalar_fold0_5k align_atomref_fold0_5k align_composition_head_fold0_5k; do
-  python -u scripts/run_experiment.py --exp-name "$exp"
-done
-```
+## 실행 순서 (노트북 셀 순서와 동일)
 
-환경변수로 덮어쓸 수 있는 값: `MALTBOT_DATA_FRACTION`,
-`MALTBOT_TEST_FRACTION`, `MALTBOT_EPOCHS`, `MALTBOT_BATCH_SIZE`,
-`MALTBOT_CACHE_ROOT`, `MALTBOT_CACHE_LOCATION`, `MALTBOT_DATE`,
-`MALTBOT_BATCH_RUN_NAME`.
+`notebooks/colab_alignment_fold0.ipynb`를 GPU 런타임으로 위에서 아래로
+실행한다. `GH_TOKEN` push 없이 결과 zip만 내려받는다.
 
-## 첫 실험 세트 (fold 0, ~5k train pool)
+1. Clone(`main`) + 설치 + compileall/단위 테스트.
+2. Smoke: `zeroshot_atomref_fold0_n100`, validation 200개로 축소.
+3. **H1 게이트 (30분 이내)**: `zeroshot_none`, `zeroshot_atomref`
+   N=10/100/1k, `shuffled_atomref` 음성 대조군. 학습 없이 AtomRef
+   fit만으로 validation MAE가 어디까지 떨어지는지가 메커니즘 증거다.
+   판정: N=1k에서 ≤0.10 강한 성공, ≤0.20 성공.
+4. **성능 본선**: `perf_chgnet_atomref_full` (full data, frozen, 30
+   epoch). 이어서 seed 43/44 앙상블 멤버와
+   `perf_chgnet_atomref_fullft_full`.
+5. **H2 scaling**: 정렬 4종 × N=100/1k/5k/20k + N=1k seed 반복.
+   모든 N이 같은 validation 5,000개를 공유하고 train subset은 nested다.
+6. **H3 대조군**: `fullft_none` vs `fullft_atomref`, N=1k/5k 쌍둥이
+   config (lr·epoch·step 동일).
+7. 요약: `scripts/analyze_scaling.py` (데이터 등가량은 측정 구간 내
+   하한으로만 보고) + `scripts/ensemble_preds.py`, 결과 zip 다운로드.
 
-| 실험 | alignment | backbone | 목적 |
-|---|---|---|---|
-| `align_none_fold0_5k` | none | frozen head | 정렬 없음 baseline |
-| `align_scalar_fold0_5k` | scalar offset | frozen head | 상수 offset만으로 충분한가 |
-| `align_atomref_fold0_5k` | 원소별 AtomRef | frozen head | A안 본선 |
-| `align_composition_head_fold0_5k` | 없음(head 흡수) | frozen head | 기존 0.467 방식 재현 |
-| `align_atomref_fullft_fold0_5k` | AtomRef | full, lr 1e-5 | 제한적 full fine-tune (위 결과 확인 후) |
+백본 교체 config(`perf_mace_mh1_descriptor_full`,
+`perf_orb_v2_fullft_full`)는 어댑터 구현 전까지 `enabled: false`다.
+어댑터가 붙으면 같은 순서의 성능 본선 자리에 넣는다.
 
-공통: epochs 10(head) / 5(full), batch 32, lr 1e-3(head), seed 42,
-split_seed 42, val_ratio 0.1, strict_failures, record_mode=never.
+## 프로토콜 원칙
 
-판정 기준 (validation MAE 기준):
-
-- 정렬 방식 간 차이가 일관되면 가장 좋은 정렬로 데이터 scaling
-  (1k=`data_fraction 0.01`, 20k=`0.2`, full=`1.0`)을 진행한다.
-- fold 0 validation MAE 0.10 이하: 다음 단계(full fold head) 진행.
-- 0.10 초과: full fine-tune을 늘리지 말고 정렬 ablation 중심 note로 축소한다.
+- `train_pool_size`는 inner train의 정확한 크기다. validation은
+  `fixed_val_size=5000`으로 고정되며 어떤 N에서도 같은 구조다.
+- 정렬 fit은 inner train 잔차에만 한다. validation/test로 fit하지 않는다.
+- `strict_failures=true`: 실패 batch·skip·NaN이 있으면 중단한다.
+- `record_mode=never`: fold 0 결과는 Matbench에 record하지 않는다.
+- 캐시는 Colab 로컬 SSD(`cache_location=local`). 런타임이 끊기면
+  캐시도 사라지므로, 비싼 구간(full data, N=20k)은 한 런타임에서
+  연속 실행한다.
+- 지표: validation MAE가 주 지표. bias, 원소별 bias, Pearson, 잔차의
+  조성 의존성 R², dummy(평균 예측) MAE, 학습 파라미터 수, 벽시계
+  시간을 `results.json`의 `fold_diagnostics`에 함께 기록한다.
 
 ## 결과 파일에서 확인할 것
 
-각 실험 폴더 `results/daily/<DATE>/align_fold0_5k/<exp>/`에:
+각 실험 폴더 `results/daily/<DATE>/reference_frame/<exp>/`에:
 
-- `results.json`: `effective_config`, `protocol`, `fold_diagnostics`
-  (alignment 계수, fit 전후 residual MAE, best_val_mae, 실패 batch 수),
-  `versions` 포함.
-- `effective_config.json`: 실제 적용된 설정 단일 진실.
-- `split_fold_0.json`: 선택된 train/test 인덱스, inner split 위치.
-  `test_used_for_selection=false` 확인.
-- `history_fold_0.csv`: epoch별 val MAE·NaN·실패 batch.
-- `preds_fold_0.csv`: test 예측 전체.
+- `results.json`: `effective_config`(backbone 포함), `protocol`,
+  `fold_diagnostics`(alignment 계수, val_metrics, 실패 batch 수), `versions`.
+- `split_fold_0.json`: 선택 인덱스와 고정 validation 인덱스,
+  `test_evaluated=false` 확인.
+- `history_fold_0.csv`: epoch별 validation MAE.
+- `preds_val_fold_0.csv`: validation 예측 (앙상블 입력).
 
-실행이 끝나면 zip 파일을 그대로 전달한다. 숫자를 골라 적지 않는다.
-
-## 주의
-
-- 첫 실행은 그래프 캐시 빌드 때문에 오래 걸릴 수 있다. 같은 런타임에서
-  4종을 연속 실행하면 캐시를 재사용한다. 런타임이 끊기면 캐시도 사라진다.
-- CHGNet 사전학습 데이터(MPtrj)와 Matbench 구조 중복 가능성은 논문에
-  명시해야 한다. 리더보드 순위 주장은 하지 않는다.
-- test 결과를 본 뒤 설정을 바꾸면 그 test는 더 이상 깨끗한 평가가 아니다.
-  설정 변경은 validation 근거로만 한다.
+실행이 끝나면 zip을 그대로 전달한다. 숫자를 골라 적지 않는다.

@@ -317,6 +317,10 @@ def main() -> None:
         params["test_fraction"] = float(os.environ["MALTBOT_TEST_FRACTION"])
     if os.getenv("MALTBOT_EPOCHS"):
         params["epochs"] = int(os.environ["MALTBOT_EPOCHS"])
+    if os.getenv("MALTBOT_TRAIN_POOL_SIZE"):
+        params["train_pool_size"] = int(os.environ["MALTBOT_TRAIN_POOL_SIZE"])
+    if os.getenv("MALTBOT_FIXED_VAL_SIZE"):
+        params["fixed_val_size"] = int(os.environ["MALTBOT_FIXED_VAL_SIZE"])
 
     if "lr" in params:
         tr["lr"] = float(params["lr"])
@@ -356,17 +360,18 @@ def main() -> None:
         tr["batch_size"] = int(params["batch_size"])
     # P0 alignment / protocol options pass-through.
     for _key in (
-        "alignment_mode", "record_mode", "cache_root", "cache_location",
+        "alignment_mode", "record_mode", "cache_root", "cache_location", "mode", "backbone",
     ):
         if _key in params:
             extras[_key] = str(params[_key])
     for _key in ("alignment_ridge", "max_nan_ratio", "test_fraction", "val_ratio"):
         if _key in params:
             extras[_key] = float(params[_key])
-    for _key in ("strict_failures",):
+    for _key in ("strict_failures", "skip_test_eval"):
         if _key in params:
             extras[_key] = bool(params[_key])
-    for _key in ("num_workers", "split_seed", "graph_cache_chunk_size", "graph_cache_lru_chunks"):
+    for _key in ("num_workers", "split_seed", "graph_cache_chunk_size", "graph_cache_lru_chunks",
+                 "train_pool_size", "fixed_val_size", "alignment_shuffle_seed"):
         if _key in params:
             extras[_key] = int(params[_key])
     if "folds" in params:

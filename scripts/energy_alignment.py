@@ -12,6 +12,9 @@ prediction time.  Modes:
   ``x_i`` the atomic fraction, fit by ridge-regularised least squares.
 - ``composition_head``: no explicit correction; the trainable composition /
   readout head is expected to absorb the offset (legacy head-freeze setup).
+- ``shuffled_atomref``: negative control.  AtomRef is fit as usual, then the
+  per-element coefficients are permuted across elements before use, so any
+  improvement cannot be attributed to a generic linear correction.
 
 This module depends only on NumPy so it can be unit-tested without torch,
 matbench, or chgnet installed.
@@ -23,7 +26,7 @@ from typing import Mapping, Sequence
 
 import numpy as np
 
-ALIGNMENT_MODES = ("none", "scalar", "atomref", "composition_head")
+ALIGNMENT_MODES = ("none", "scalar", "atomref", "composition_head", "shuffled_atomref")
 
 
 @dataclass
@@ -36,11 +39,12 @@ class AlignmentModel:
     fit_n: int = 0
     fit_residual_mae_before: float | None = None
     fit_residual_mae_after: float | None = None
+    shuffle_seed: int | None = None
 
     def correction(self, compositions: Sequence[Mapping[str, float]]) -> np.ndarray:
         if self.mode == "scalar":
             return np.full(len(compositions), self.scalar_offset, dtype=float)
-        if self.mode == "atomref":
+        if self.mode in ("atomref", "shuffled_atomref"):
             if not self.elements:
                 return np.zeros(len(compositions), dtype=float)
             index = {el: i for i, el in enumerate(self.elements)}
@@ -64,6 +68,7 @@ class AlignmentModel:
             "fit_residual_mae_before": self.fit_residual_mae_before,
             "fit_residual_mae_after": self.fit_residual_mae_after,
             "fit_split": "inner_train_only",
+            "shuffle_seed": self.shuffle_seed,
         }
 
 
@@ -86,6 +91,7 @@ def fit_alignment(
     compositions: Sequence[Mapping[str, float]],
     residuals: Sequence[float],
     ridge: float = 1e-6,
+    shuffle_seed: int = 1234,
 ) -> AlignmentModel:
     """Fit the correction on inner-train residuals ``y - e_pretrained``."""
     if mode not in ALIGNMENT_MODES:
@@ -104,7 +110,7 @@ def fit_alignment(
         model.fit_residual_mae_before = float(np.mean(np.abs(r)))
     if mode == "scalar":
         model.scalar_offset = float(np.mean(r)) if len(r) else 0.0
-    elif mode == "atomref":
+    elif mode in ("atomref", "shuffled_atomref"):
         elements = sorted({el for comp in compositions for el in comp})
         model.elements = elements
         if elements and len(r):
@@ -118,6 +124,15 @@ def fit_alignment(
             model.coefficients = [float(v) for v in np.linalg.solve(gram, matrix.T @ r)]
         else:
             model.coefficients = [0.0] * len(elements)
+        if mode == "shuffled_atomref" and len(model.coefficients) > 1:
+            # Negative control: same coefficient multiset, wrong elements.
+            perm = np.random.RandomState(int(shuffle_seed)).permutation(
+                len(model.coefficients)
+            )
+            if np.all(perm == np.arange(len(perm))):
+                perm = np.roll(perm, 1)
+            model.coefficients = [model.coefficients[int(i)] for i in perm]
+            model.shuffle_seed = int(shuffle_seed)
     if len(r):
         model.fit_residual_mae_after = float(
             np.mean(np.abs(r - model.correction(compositions)))
@@ -197,3 +212,94 @@ def record_eligibility(
     if reasons:
         return False, "; ".join(reasons)
     return True, None
+
+
+def nested_fixed_val_indices(
+    full_len: int,
+    train_size: int,
+    val_size: int,
+    split_seed: int = 42,
+    fold: int = 0,
+) -> tuple[list[int], list[int]]:
+    """Nested train subsets against one fixed validation set.
+
+    A single permutation of the fold train pool (seeded by ``split_seed``)
+    defines the validation indices first; the train subset is the next
+    ``train_size`` entries.  Larger ``train_size`` therefore strictly
+    contains smaller ones and every scaling point is scored on the exact
+    same validation structures, which is what makes the data-scaling curve
+    (and the data-multiplier estimate) comparable across N.
+    """
+    if train_size <= 0 or val_size <= 0:
+        raise ValueError("train_size and val_size must be positive")
+    if train_size + val_size > full_len:
+        raise ValueError(
+            f"train_size+val_size={train_size + val_size} exceeds pool {full_len}"
+        )
+    rng = np.random.RandomState(int(split_seed) + int(fold) * 100003)
+    perm = rng.permutation(full_len)
+    val_idx = [int(i) for i in perm[:val_size]]
+    train_idx = [int(i) for i in perm[val_size : val_size + train_size]]
+    return train_idx, val_idx
+
+
+def compute_metrics(
+    y_true: Sequence[float],
+    y_pred: Sequence[float],
+    compositions: Sequence[Mapping[str, float]] | None = None,
+) -> dict:
+    """MAE plus reference-error diagnostics (bias, Pearson, composition R2).
+
+    ``bias`` is mean(y_pred - y_true).  ``per_element_bias`` averages the
+    signed error over structures containing each element.
+    ``residual_composition_r2`` is the R2 of regressing the signed residual
+    on composition fractions: near 1 means the error is still explained by
+    composition (reference error not removed), near 0 means it is not.
+    """
+    yt = np.asarray(y_true, dtype=float).reshape(-1)
+    yp = np.asarray(y_pred, dtype=float).reshape(-1)
+    if len(yt) != len(yp):
+        raise ValueError("y_true and y_pred must have the same length")
+    mask = np.isfinite(yt) & np.isfinite(yp)
+    out: dict = {
+        "n": int(mask.sum()),
+        "nan_count": int((~np.isfinite(yp)).sum()),
+        "mae": None,
+        "rmse": None,
+        "bias": None,
+        "pearson": None,
+        "per_element_bias": {},
+        "residual_composition_r2": None,
+    }
+    if not np.any(mask):
+        return out
+    resid = yp[mask] - yt[mask]
+    out["mae"] = float(np.mean(np.abs(resid)))
+    out["rmse"] = float(np.sqrt(np.mean(resid**2)))
+    out["bias"] = float(np.mean(resid))
+    if np.std(yt[mask]) > 0 and np.std(yp[mask]) > 0:
+        out["pearson"] = float(np.corrcoef(yt[mask], yp[mask])[0, 1])
+    if compositions is not None:
+        comps = [c for c, keep in zip(compositions, mask) if keep]
+        elements = sorted({el for c in comps for el in c})
+        per_element: dict[str, dict] = {}
+        for el in elements:
+            rows = [i for i, c in enumerate(comps) if el in c]
+            per_element[el] = {
+                "bias": float(np.mean(resid[rows])),
+                "count": int(len(rows)),
+            }
+        out["per_element_bias"] = per_element
+        if elements and len(resid) > len(elements):
+            index = {el: i for i, el in enumerate(elements)}
+            matrix = np.zeros((len(comps), len(elements)), dtype=float)
+            for row, comp in enumerate(comps):
+                for el, frac in comp.items():
+                    matrix[row, index[el]] = float(frac)
+            coef, *_ = np.linalg.lstsq(matrix, resid, rcond=None)
+            fitted = matrix @ coef
+            ss_res = float(np.sum((resid - fitted) ** 2))
+            ss_tot = float(np.sum((resid - np.mean(resid)) ** 2))
+            if ss_tot > 0:
+                out["residual_composition_r2"] = float(1.0 - ss_res / ss_tot)
+    return out

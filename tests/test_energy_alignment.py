@@ -15,10 +15,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from energy_alignment import (  # noqa: E402
+    compute_metrics,
     fit_alignment,
+    nested_fixed_val_indices,
     record_eligibility,
     resolve_fractions,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from analyze_scaling import data_multiplier  # noqa: E402
 
 
 def test_scalar_offset_recovers_constant():
@@ -108,6 +113,60 @@ def test_record_eligibility():
         nan_count=0, n_preds=26550, full_test_len=26550,
     )
     assert not ok
+
+
+def test_shuffled_atomref_is_negative_control():
+    comps = [{"Fe": 1.0}, {"O": 1.0}, {"Fe": 0.5, "O": 0.5},
+             {"Fe": 0.25, "O": 0.75}, {"Fe": 0.75, "O": 0.25}]
+    residuals = [3.0, 5.0, 4.0, 4.5, 3.5]
+    plain = fit_alignment("atomref", comps, residuals, ridge=1e-9)
+    shuffled = fit_alignment("shuffled_atomref", comps, residuals, ridge=1e-9)
+    # Same coefficient multiset, assigned to the wrong elements.
+    assert sorted(shuffled.coefficients) == sorted(plain.coefficients)
+    assert shuffled.coefficients != plain.coefficients
+    assert shuffled.fit_residual_mae_after > plain.fit_residual_mae_after
+    assert shuffled.shuffle_seed is not None
+
+
+def test_nested_fixed_val_indices():
+    tr_small, val_small = nested_fixed_val_indices(10000, 100, 500, split_seed=42)
+    tr_big, val_big = nested_fixed_val_indices(10000, 1000, 500, split_seed=42)
+    assert val_small == val_big  # same validation set at every N
+    assert set(tr_small) < set(tr_big)  # nested train subsets
+    assert not set(tr_big) & set(val_big)
+    try:
+        nested_fixed_val_indices(1000, 900, 200)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError when train+val exceeds pool")
+
+
+def test_compute_metrics_reference_diagnostics():
+    comps = [{"Fe": 1.0}, {"O": 1.0}] * 10
+    y_true = [0.0, 0.0] * 10
+    # Pure reference error: prediction offset depends only on composition.
+    y_pred = [3.0, 5.0] * 10
+    m = compute_metrics(y_true, y_pred, comps)
+    assert abs(m["mae"] - 4.0) < 1e-12
+    assert abs(m["bias"] - 4.0) < 1e-12
+    assert m["per_element_bias"]["Fe"]["bias"] == 3.0
+    assert m["per_element_bias"]["O"]["count"] == 10
+    assert m["residual_composition_r2"] > 0.999
+    perfect = compute_metrics([1.0, 2.0, 3.0], [1.0, 2.0, 3.0],
+                              [{"Fe": 1.0}] * 3)
+    assert perfect["mae"] == 0.0 and abs(perfect["pearson"] - 1.0) < 1e-12
+
+
+def test_data_multiplier_measured_range_only():
+    curve = [(100, 1.0), (1000, 0.5), (5000, 0.25), (20000, 0.2)]
+    mult, lower = data_multiplier(curve, 100, 0.5)
+    assert not lower and abs(mult - 10.0) < 1e-9
+    # Better than every measured unaligned point: lower bound, no extrapolation.
+    mult, lower = data_multiplier(curve, 1000, 0.1)
+    assert lower and abs(mult - 20.0) < 1e-9
+    mult, lower = data_multiplier(curve, 100, 2.0)
+    assert mult is None
 
 
 if __name__ == "__main__":
