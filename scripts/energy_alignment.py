@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Energy-reference alignment for transferring CHGNet to formation energy.
+
+The pretrained model predicts an energy on its own reference scale.  We fit a
+correction ``c(composition)`` to the residuals ``y - e_pretrained`` on the
+inner training split only, train against ``y - c``, and add ``c`` back at
+prediction time.  Modes:
+
+- ``none``: no correction (legacy behaviour / ablation baseline).
+- ``scalar``: one constant offset.
+- ``atomref``: per-element reference energies, ``c = sum_i x_i * a_i`` with
+  ``x_i`` the atomic fraction, fit by ridge-regularised least squares.
+- ``composition_head``: no explicit correction; the trainable composition /
+  readout head is expected to absorb the offset (legacy head-freeze setup).
+
+This module depends only on NumPy so it can be unit-tested without torch,
+matbench, or chgnet installed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Mapping, Sequence
+
+import numpy as np
+
+ALIGNMENT_MODES = ("none", "scalar", "atomref", "composition_head")
+
+
+@dataclass
+class AlignmentModel:
+    mode: str = "none"
+    scalar_offset: float = 0.0
+    elements: list[str] = field(default_factory=list)
+    coefficients: list[float] = field(default_factory=list)
+    ridge: float = 1e-6
+    fit_n: int = 0
+    fit_residual_mae_before: float | None = None
+    fit_residual_mae_after: float | None = None
+
+    def correction(self, compositions: Sequence[Mapping[str, float]]) -> np.ndarray:
+        if self.mode == "scalar":
+            return np.full(len(compositions), self.scalar_offset, dtype=float)
+        if self.mode == "atomref":
+            if not self.elements:
+                return np.zeros(len(compositions), dtype=float)
+            index = {el: i for i, el in enumerate(self.elements)}
+            matrix = np.zeros((len(compositions), len(self.elements)), dtype=float)
+            for row, comp in enumerate(compositions):
+                for el, frac in comp.items():
+                    if el in index:
+                        matrix[row, index[el]] = float(frac)
+            return matrix @ np.asarray(self.coefficients, dtype=float)
+        # none / composition_head: no explicit correction.
+        return np.zeros(len(compositions), dtype=float)
+
+    def to_dict(self) -> dict:
+        return {
+            "mode": self.mode,
+            "scalar_offset": self.scalar_offset,
+            "elements": list(self.elements),
+            "coefficients": list(self.coefficients),
+            "ridge": self.ridge,
+            "fit_n": self.fit_n,
+            "fit_residual_mae_before": self.fit_residual_mae_before,
+            "fit_residual_mae_after": self.fit_residual_mae_after,
+            "fit_split": "inner_train_only",
+        }
+
+
+def composition_fractions(structure) -> dict[str, float]:
+    """Atomic fractions from a pymatgen Structure (or a plain mapping)."""
+    if isinstance(structure, Mapping):
+        total = float(sum(structure.values()))
+        if total <= 0:
+            raise ValueError("composition fractions must sum to a positive value")
+        return {str(k): float(v) / total for k, v in structure.items()}
+    comp = structure.composition
+    out: dict[str, float] = {}
+    for el in comp.elements:
+        out[str(el.symbol)] = float(comp.get_atomic_fraction(el))
+    return out
+
+
+def fit_alignment(
+    mode: str,
+    compositions: Sequence[Mapping[str, float]],
+    residuals: Sequence[float],
+    ridge: float = 1e-6,
+) -> AlignmentModel:
+    """Fit the correction on inner-train residuals ``y - e_pretrained``."""
+    if mode not in ALIGNMENT_MODES:
+        raise ValueError(f"alignment_mode must be one of {ALIGNMENT_MODES}, got {mode!r}")
+    r = np.asarray(residuals, dtype=float).reshape(-1)
+    if len(compositions) != len(r):
+        raise ValueError("compositions and residuals must have the same length")
+    finite = np.isfinite(r)
+    if not np.all(finite):
+        raise ValueError(
+            f"cannot fit alignment: {int((~finite).sum())}/{len(r)} pretrained "
+            "predictions are non-finite on the inner training split"
+        )
+    model = AlignmentModel(mode=mode, ridge=float(ridge), fit_n=int(len(r)))
+    if len(r):
+        model.fit_residual_mae_before = float(np.mean(np.abs(r)))
+    if mode == "scalar":
+        model.scalar_offset = float(np.mean(r)) if len(r) else 0.0
+    elif mode == "atomref":
+        elements = sorted({el for comp in compositions for el in comp})
+        model.elements = elements
+        if elements and len(r):
+            index = {el: i for i, el in enumerate(elements)}
+            matrix = np.zeros((len(compositions), len(elements)), dtype=float)
+            for row, comp in enumerate(compositions):
+                for el, frac in comp.items():
+                    matrix[row, index[el]] = float(frac)
+            # Ridge solve: (X^T X + ridge * I) a = X^T r
+            gram = matrix.T @ matrix + float(ridge) * np.eye(len(elements))
+            model.coefficients = [float(v) for v in np.linalg.solve(gram, matrix.T @ r)]
+        else:
+            model.coefficients = [0.0] * len(elements)
+    if len(r):
+        model.fit_residual_mae_after = float(
+            np.mean(np.abs(r - model.correction(compositions)))
+        )
+    return model
+
+
+def resolve_fractions(params: Mapping) -> dict:
+    """Resolve data-selection fractions with a single, explicit semantics.
+
+    - ``data_fraction``: fraction of the fold *train pool* selected once,
+      before the inner train/val split.  This is the only subsampling of
+      training data.
+    - ``test_fraction``: fraction of the fold test set evaluated.  Defaults
+      to 1.0; anything below 1.0 is a smoke run and must never be recorded
+      with Matbench.
+    - ``val_ratio``: fraction of the selected train pool held out as inner
+      validation (default 0.1).
+    - Legacy ``train_fraction`` is accepted as an alias for
+      ``data_fraction`` only when ``data_fraction`` itself is absent.
+      Legacy ``val_fraction`` is ignored (it caused the historical double
+      subsampling) and reported in ``ignored_legacy_keys``.
+    """
+    ignored: list[str] = []
+    if "data_fraction" in params:
+        data_fraction = float(params["data_fraction"])
+        if "train_fraction" in params:
+            ignored.append("train_fraction")
+    elif "train_fraction" in params:
+        data_fraction = float(params["train_fraction"])
+    else:
+        data_fraction = 1.0
+    if "val_fraction" in params:
+        ignored.append("val_fraction")
+    test_fraction = float(params.get("test_fraction", 1.0))
+    val_ratio = float(params.get("val_ratio", 0.1))
+    for name, value in (
+        ("data_fraction", data_fraction),
+        ("test_fraction", test_fraction),
+        ("val_ratio", val_ratio),
+    ):
+        if not (0.0 < value <= 1.0):
+            raise ValueError(f"{name} must be in (0, 1], got {value}")
+    if val_ratio >= 1.0:
+        raise ValueError("val_ratio must be < 1 so an inner train split remains")
+    return {
+        "data_fraction": data_fraction,
+        "test_fraction": test_fraction,
+        "val_ratio": val_ratio,
+        "ignored_legacy_keys": ignored,
+    }
+
+
+def record_eligibility(
+    *,
+    record_mode: str,
+    test_fraction: float,
+    skipped_test: int,
+    nan_count: int,
+    n_preds: int,
+    full_test_len: int,
+) -> tuple[bool, str | None]:
+    """Decide whether ``task.record`` may be called for one fold."""
+    if record_mode not in ("auto", "never", "require"):
+        raise ValueError("record_mode must be one of auto/never/require")
+    reasons: list[str] = []
+    if record_mode == "never":
+        reasons.append("record_mode=never")
+    if test_fraction < 1.0:
+        reasons.append(f"test_fraction={test_fraction}<1 (smoke evaluation)")
+    if skipped_test > 0:
+        reasons.append(f"skipped_test={skipped_test}")
+    if nan_count > 0:
+        reasons.append(f"nan_predictions={nan_count}")
+    if n_preds != full_test_len:
+        reasons.append(f"len(preds)={n_preds} != full_test_len={full_test_len}")
+    if reasons:
+        return False, "; ".join(reasons)
+    return True, None

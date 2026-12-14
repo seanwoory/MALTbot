@@ -1,0 +1,24 @@
+name: align_scalar_fold0_5k
+enabled: true
+task:
+  name: matbench_mp_e_form
+  folds: ['fold_0']
+model_config: align_scalar_fold0_5k
+note: "A-ablation: scalar offset alignment (fold0, ~5k train pool)"
+runner: chgnet_structure
+seed: 42
+params:
+  epochs: 10
+  lr: 1e-3
+  batch_size: 32
+  freeze_backbone: true
+  data_fraction: 0.05
+  test_fraction: 1.0
+  val_ratio: 0.1
+  alignment_mode: scalar
+  alignment_ridge: 1.0e-6
+  strict_failures: true
+  max_nan_ratio: 0.0
+  record_mode: never
+  cache_location: local
+  early_stopping_patience: 3
