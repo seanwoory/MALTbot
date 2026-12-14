@@ -275,22 +275,25 @@ def main() -> None:
     if exp_name in target_exps and run_mode in {"SMOKE", "FULL"}:
         if run_mode == "SMOKE":
             frac = float(os.getenv("MALTBOT_SMOKE_FRACTION", "0.0001"))
+            test_frac = float(os.getenv("MALTBOT_SMOKE_TEST_FRACTION", "0.01"))
             epochs = int(os.getenv("MALTBOT_SMOKE_EPOCHS", "1"))
             patience = int(os.getenv("MALTBOT_SMOKE_PATIENCE", "1"))
-            bs = int(os.getenv("MALTBOT_SMOKE_BATCH_SIZE", "4"))
-            default_cache_frac = "0.001"
+            bs = int(os.getenv("MALTBOT_SMOKE_BATCH_SIZE", "8"))
         else:
             frac = float(os.getenv("MALTBOT_FULL_FRACTION", "0.1"))
+            # Full test evaluation by default; subsampling test is smoke-only.
+            test_frac = float(os.getenv("MALTBOT_FULL_TEST_FRACTION", "1.0"))
             epochs = int(os.getenv("MALTBOT_FULL_EPOCHS", str(tr.get("epochs", 20))))
             patience = int(os.getenv("MALTBOT_FULL_PATIENCE", "3"))
-            bs = int(os.getenv("MALTBOT_FULL_BATCH_SIZE", "8"))
-            default_cache_frac = "0.001"
-
-        cache_frac = float(os.getenv("MALTBOT_CACHE_FRACTION", default_cache_frac))
+            bs = int(os.getenv("MALTBOT_FULL_BATCH_SIZE", "32"))
 
         params = dict(params)
+        # data_fraction is applied exactly once (fold train pool selection).
         params["data_fraction"] = frac
-        params["cache_fraction"] = cache_frac
+        params["test_fraction"] = test_frac
+        params.pop("train_fraction", None)
+        params.pop("val_fraction", None)
+        params.pop("cache_fraction", None)
         params["epochs"] = epochs
         params["batch_size"] = bs
         params["early_stopping_patience"] = patience
@@ -301,6 +304,20 @@ def main() -> None:
             params["folds"] = folds
         else:
             params.setdefault("folds", ["fold_0"])
+    # Generic environment overrides (Colab runbook); explicit env wins.
+    if os.getenv("MALTBOT_BATCH_SIZE"):
+        params["batch_size"] = int(os.environ["MALTBOT_BATCH_SIZE"])
+    if os.getenv("MALTBOT_CACHE_ROOT"):
+        params["cache_root"] = os.environ["MALTBOT_CACHE_ROOT"]
+    if os.getenv("MALTBOT_CACHE_LOCATION"):
+        params["cache_location"] = os.environ["MALTBOT_CACHE_LOCATION"]
+    if os.getenv("MALTBOT_DATA_FRACTION"):
+        params["data_fraction"] = float(os.environ["MALTBOT_DATA_FRACTION"])
+    if os.getenv("MALTBOT_TEST_FRACTION"):
+        params["test_fraction"] = float(os.environ["MALTBOT_TEST_FRACTION"])
+    if os.getenv("MALTBOT_EPOCHS"):
+        params["epochs"] = int(os.environ["MALTBOT_EPOCHS"])
+
     if "lr" in params:
         tr["lr"] = float(params["lr"])
     if "epochs" in params:
@@ -337,6 +354,21 @@ def main() -> None:
         extras["freeze_backbone"] = bool(params["freeze_backbone"])
     if "batch_size" in params:
         tr["batch_size"] = int(params["batch_size"])
+    # P0 alignment / protocol options pass-through.
+    for _key in (
+        "alignment_mode", "record_mode", "cache_root", "cache_location",
+    ):
+        if _key in params:
+            extras[_key] = str(params[_key])
+    for _key in ("alignment_ridge", "max_nan_ratio", "test_fraction", "val_ratio"):
+        if _key in params:
+            extras[_key] = float(params[_key])
+    for _key in ("strict_failures",):
+        if _key in params:
+            extras[_key] = bool(params[_key])
+    for _key in ("num_workers", "split_seed", "graph_cache_chunk_size", "graph_cache_lru_chunks"):
+        if _key in params:
+            extras[_key] = int(params[_key])
     if "folds" in params:
         f = params["folds"]
         if isinstance(f, str):
@@ -448,6 +480,10 @@ def main() -> None:
         try:
             raw = json.loads(child_path.read_text(encoding="utf-8"))
             enrich_metric(payload, raw, stdout)
+            for _key in ("effective_config", "protocol", "fold_diagnostics", "versions",
+                         "matbench_recorded", "record_skip_reason", "fold_record_meta"):
+                if _key in raw:
+                    payload[_key] = raw[_key]
             payload["dataset_size"] = raw.get("dataset_size")
             payload["num_params"] = raw.get("num_params")
             if payload.get("train_wall_time_sec") is None:

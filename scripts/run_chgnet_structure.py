@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
+import sys
 import hashlib
 import inspect
 import json
@@ -28,6 +30,16 @@ try:
 except ImportError:
     CHGNet = None
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from energy_alignment import (  # noqa: E402
+    ALIGNMENT_MODES,
+    AlignmentModel,
+    composition_fractions,
+    fit_alignment,
+    record_eligibility,
+    resolve_fractions,
+)
+
 
 @dataclass
 class TrainConfig:
@@ -37,9 +49,17 @@ class TrainConfig:
     weight_decay: float
     freeze_backbone: bool = False
     mode: str = "finetune"  # finetune | pretrained
-    train_fraction: float = 1.0
-    val_fraction: float = 1.0
+    # Fraction of the selected train pool held out as inner validation.
+    val_ratio: float = 0.1
     early_stopping_patience: int = 5
+    # Energy-reference alignment: none | scalar | atomref | composition_head
+    alignment_mode: str = "none"
+    alignment_ridge: float = 1e-6
+    # Strict mode: any failed train batch / skipped structure / NaN
+    # prediction aborts the run instead of being silently dropped.
+    strict_failures: bool = False
+    max_nan_ratio: float = 0.05
+    num_workers: int = 0
 
 
 def set_seed(seed: int) -> None:
@@ -262,11 +282,13 @@ def collate_or_fallback(batch):
         return list(graphs), torch.stack(targets)
 
 
-def run_predict_on_refs(model, refs: list[tuple[str, int]], cache: ChunkedGraphCache, device: torch.device, batch_size: int) -> np.ndarray:
+def run_predict_on_refs(model, refs: list[tuple[str, int]], cache: ChunkedGraphCache, device: torch.device, batch_size: int, return_diagnostics: bool = False):
     model.eval()
     preds: list[float] = []
+    diagnostics = {"failed_batches": 0, "failed_items": 0, "total_batches": 0}
     with torch.no_grad():
         for i in range(0, len(refs), batch_size):
+            diagnostics["total_batches"] += 1
             chunk_refs = refs[i : i + batch_size]
             try:
                 chunk_graphs = [cache.load_graph(r) for r in chunk_refs]
@@ -297,6 +319,7 @@ def run_predict_on_refs(model, refs: list[tuple[str, int]], cache: ChunkedGraphC
                     pe = out["e"] if isinstance(out, dict) else out
                     preds.extend([float(x) for x in np.array(pe.detach().cpu()).reshape(-1)])
             except Exception as e:
+                diagnostics["failed_batches"] += 1
                 print(f"[WARN] prediction batch failed at offset {i}: {e}")
                 # Per-item fallback to avoid full-run crash.
                 for rref in chunk_refs:
@@ -322,9 +345,13 @@ def run_predict_on_refs(model, refs: list[tuple[str, int]], cache: ChunkedGraphC
                             pe = out["e"] if isinstance(out, dict) else out
                             preds.append(float(np.array(pe.detach().cpu()).reshape(-1)[0]))
                     except Exception as e2:
+                        diagnostics["failed_items"] += 1
                         print(f"[WARN] prediction item fallback failed: {e2}")
                         preds.append(float("nan"))
-    return np.array(preds)
+    result = np.array(preds)
+    if return_diagnostics:
+        return result, diagnostics
+    return result
 
 
 def train_one_fold(
@@ -336,9 +363,54 @@ def train_one_fold(
     device: torch.device,
     history_csv: Path,
     ckpt_path: Path,
-) -> None:
+    train_compositions: list[dict[str, float]] | None = None,
+    split_seed: int = 42,
+) -> dict:
+    """Train one fold; return diagnostics incl. split indices and alignment.
+
+    The inner train/val split uses ``split_seed`` only, so changing the
+    training seed does not move the split.  Alignment is fit on the inner
+    train split only (never on validation or test).
+    """
+    diagnostics: dict[str, Any] = {
+        "alignment": AlignmentModel(mode=cfg.alignment_mode).to_dict(),
+        "failed_train_batches": 0,
+        "total_train_batches": 0,
+        "best_val_mae": None,
+        "best_epoch": None,
+        "epochs_run": 0,
+    }
+    n = len(train_refs)
+    rng = np.random.RandomState(split_seed)
+    idx = rng.permutation(n)
+    val_n = max(1, int(cfg.val_ratio * n)) if n > 1 else 0
+    val_idx = idx[:val_n]
+    tr_idx = idx[val_n:] if len(idx[val_n:]) > 0 else idx[:val_n]
+    diagnostics["inner_train_positions"] = [int(i) for i in tr_idx]
+    diagnostics["inner_val_positions"] = [int(i) for i in val_idx]
+    diagnostics["n_inner_train"] = int(len(tr_idx))
+    diagnostics["n_inner_val"] = int(len(val_idx))
+
+    compositions = train_compositions or [{} for _ in range(n)]
+
     if cfg.mode == "pretrained" or cfg.epochs == 0:
-        return
+        # Zero-shot: fit alignment on the whole selected train pool (there is
+        # no model selection), still never on test.
+        if cfg.alignment_mode in ("scalar", "atomref"):
+            base_pred, pred_diag = run_predict_on_refs(
+                model, train_refs, cache, device, cfg.batch_size,
+                return_diagnostics=True,
+            )
+            diagnostics["alignment_fit_prediction"] = pred_diag
+            alignment = fit_alignment(
+                cfg.alignment_mode,
+                compositions,
+                np.asarray(train_targets, dtype=float) - base_pred,
+                ridge=cfg.alignment_ridge,
+            )
+            diagnostics["alignment"] = alignment.to_dict()
+            diagnostics["_alignment_model"] = alignment
+        return diagnostics
 
     if cfg.freeze_backbone:
         print("Freezing backbone (keeping readout/composition/mlp trainable)...")
@@ -348,38 +420,40 @@ def train_one_fold(
             else:
                 param.requires_grad = False
 
-    n = len(train_refs)
-    idx = np.random.permutation(n)
-    val_n = max(1, int(0.1 * n))
-    val_idx = idx[:val_n]
-    tr_idx = idx[val_n:] if len(idx[val_n:]) > 0 else idx[:val_n]
-
     tr_refs = [train_refs[i] for i in tr_idx]
-    tr_targets = [train_targets[i] for i in tr_idx]
+    tr_targets_raw = [train_targets[i] for i in tr_idx]
+    tr_compositions = [compositions[i] for i in tr_idx]
     va_refs = [train_refs[i] for i in val_idx]
     va_targets = [train_targets[i] for i in val_idx]
+    va_compositions = [compositions[i] for i in val_idx]
 
-    base_n_train = len(tr_refs)
-    base_n_val = len(va_refs)
+    # Fit energy-reference alignment on inner-train residuals only, then
+    # train against shifted targets y - c(composition).
+    alignment = AlignmentModel(mode=cfg.alignment_mode)
+    if cfg.alignment_mode in ("scalar", "atomref"):
+        base_pred, pred_diag = run_predict_on_refs(
+            model, tr_refs, cache, device, cfg.batch_size,
+            return_diagnostics=True,
+        )
+        diagnostics["alignment_fit_prediction"] = pred_diag
+        alignment = fit_alignment(
+            cfg.alignment_mode,
+            tr_compositions,
+            np.asarray(tr_targets_raw, dtype=float) - base_pred,
+            ridge=cfg.alignment_ridge,
+        )
+        print(
+            f"ALIGNMENT mode={alignment.mode} fit_n={alignment.fit_n} "
+            f"residual_mae {alignment.fit_residual_mae_before:.6f} -> "
+            f"{alignment.fit_residual_mae_after:.6f}"
+        )
+    diagnostics["alignment"] = alignment.to_dict()
+    diagnostics["_alignment_model"] = alignment
+    tr_shifts = alignment.correction(tr_compositions)
+    va_shifts = alignment.correction(va_compositions)
+    tr_targets = [float(y - c) for y, c in zip(tr_targets_raw, tr_shifts)]
 
-    # Agile mode: fractional dataset sampling
-    tf = min(max(cfg.train_fraction, 0.0), 1.0)
-    vf = min(max(cfg.val_fraction, 0.0), 1.0)
-    if tf < 1.0 and len(tr_refs) > 1:
-        keep = max(1, int(len(tr_refs) * tf))
-        pick = np.random.choice(len(tr_refs), size=keep, replace=False)
-        tr_refs = [tr_refs[i] for i in pick]
-        tr_targets = [tr_targets[i] for i in pick]
-    if vf < 1.0 and len(va_refs) > 1:
-        keep = max(1, int(len(va_refs) * vf))
-        pick = np.random.choice(len(va_refs), size=keep, replace=False)
-        va_refs = [va_refs[i] for i in pick]
-        va_targets = [va_targets[i] for i in pick]
-
-    print(
-        f"EFFECTIVE_SPLIT n_train={len(tr_refs)}/{base_n_train} "
-        f"n_val={len(va_refs)}/{base_n_val}"
-    )
+    print(f"EFFECTIVE_SPLIT n_train={len(tr_refs)} n_val={len(va_refs)}")
 
     # Chunk-aware ordering to reduce Drive I/O thrashing.
     tr_refs, tr_targets = chunk_aware_shuffle(tr_refs, tr_targets)
@@ -389,7 +463,7 @@ def train_one_fold(
         batch_size=cfg.batch_size,
         shuffle=False,
         collate_fn=collate_or_fallback,
-        num_workers=0,
+        num_workers=cfg.num_workers,
     )
 
     criterion = nn.HuberLoss()
@@ -406,6 +480,7 @@ def train_one_fold(
         model.train()
         losses = []
         for bidx, (bg, y) in enumerate(train_loader):
+            diagnostics["total_train_batches"] += 1
             try:
                 bg = move_graph_batch_to_device(bg, device)
                 y = y.to(device)
@@ -417,11 +492,17 @@ def train_one_fold(
                 optimizer.step()
                 losses.append(float(loss.item()))
             except Exception as e:
+                diagnostics["failed_train_batches"] += 1
                 print(f"[WARN] train batch failed (epoch={ep}, batch={bidx}): {e}")
+                if cfg.strict_failures:
+                    raise RuntimeError(
+                        f"strict_failures: train batch failed "
+                        f"(epoch={ep}, batch={bidx}): {e}"
+                    ) from e
                 continue
 
         train_loss = float(np.mean(losses)) if losses else float("nan")
-        val_pred = run_predict_on_refs(model, va_refs, cache, device, cfg.batch_size)
+        val_pred = run_predict_on_refs(model, va_refs, cache, device, cfg.batch_size) + va_shifts
         val_true = np.array(va_targets, dtype=float)
         mask = np.isfinite(val_pred)
         if np.any(mask):
@@ -431,7 +512,13 @@ def train_one_fold(
             val_mae = float("inf")
             val_loss = float("inf")
 
-        rows.append({"epoch": ep, "train_loss": train_loss, "val_loss": val_loss, "val_mae": val_mae})
+        val_nan = int((~mask).sum())
+        if cfg.strict_failures and val_nan > 0:
+            raise RuntimeError(
+                f"strict_failures: {val_nan} NaN validation predictions at epoch {ep}"
+            )
+        rows.append({"epoch": ep, "train_loss": train_loss, "val_loss": val_loss, "val_mae": val_mae, "val_nan": val_nan, "failed_train_batches": diagnostics["failed_train_batches"]})
+        diagnostics["epochs_run"] = ep
 
         ep_time = time.perf_counter() - ep_start
         elapsed = time.perf_counter() - fold_start
@@ -445,6 +532,8 @@ def train_one_fold(
 
         if val_mae < best_mae:
             best_mae = val_mae
+            diagnostics["best_val_mae"] = float(val_mae)
+            diagnostics["best_epoch"] = ep
             no_improve_epochs = 0
             ckpt_path.parent.mkdir(parents=True, exist_ok=True)
             torch.save(model.state_dict(), ckpt_path)
@@ -458,12 +547,13 @@ def train_one_fold(
                 break
 
     with history_csv.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["epoch", "train_loss", "val_loss", "val_mae"])
+        w = csv.DictWriter(f, fieldnames=["epoch", "train_loss", "val_loss", "val_mae", "val_nan", "failed_train_batches"])
         w.writeheader()
         w.writerows(rows)
 
     if ckpt_path.exists():
         model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=False))
+    return diagnostics
 
 
 def resolve_out_dir(cfg_raw: dict) -> Path:
@@ -505,11 +595,20 @@ def main():
     train_dict = cfg_raw.get("training", params_dict)
     extras = cfg_raw.get("training_extras", params_dict)
 
-    has_data_fraction = "data_fraction" in extras or "data_fraction" in train_dict
-    has_train_fraction = "train_fraction" in extras or "train_fraction" in train_dict
-    has_val_fraction = "val_fraction" in extras or "val_fraction" in train_dict
-    if not (has_data_fraction or has_train_fraction or has_val_fraction):
-        print("\n\033[93m[WARN] data_fraction/train_fraction/val_fraction not set in config; defaulting to 1.0\033[0m")
+    # Single-application fraction semantics (see energy_alignment.resolve_fractions).
+    fraction_params = {**train_dict, **extras}
+    fractions = resolve_fractions(fraction_params)
+    if fractions["ignored_legacy_keys"]:
+        print(
+            "[WARN] ignoring legacy fraction keys "
+            f"{fractions['ignored_legacy_keys']} (historical double subsampling); "
+            f"using {fractions}"
+        )
+    alignment_mode = str(extras.get("alignment_mode", train_dict.get("alignment_mode", "none")))
+    if alignment_mode not in ALIGNMENT_MODES:
+        raise ValueError(f"alignment_mode must be one of {ALIGNMENT_MODES}")
+    record_mode = str(extras.get("record_mode", train_dict.get("record_mode", "auto")))
+    split_seed = int(extras.get("split_seed", train_dict.get("split_seed", seed)))
 
     cfg = TrainConfig(
         epochs=int(train_dict.get("epochs", 20)),
@@ -518,9 +617,13 @@ def main():
         weight_decay=float(train_dict.get("weight_decay", 1e-5)),
         freeze_backbone=bool(extras.get("freeze_backbone", False)),
         mode=str(extras.get("mode", "finetune")),
-        train_fraction=float(extras.get("train_fraction", train_dict.get("train_fraction", extras.get("data_fraction", train_dict.get("data_fraction", 1.0))))),
-        val_fraction=float(extras.get("val_fraction", train_dict.get("val_fraction", extras.get("data_fraction", train_dict.get("data_fraction", 1.0))))),
+        val_ratio=fractions["val_ratio"],
         early_stopping_patience=int(extras.get("early_stopping_patience", train_dict.get("early_stopping_patience", 5))),
+        alignment_mode=alignment_mode,
+        alignment_ridge=float(extras.get("alignment_ridge", train_dict.get("alignment_ridge", 1e-6))),
+        strict_failures=bool(extras.get("strict_failures", train_dict.get("strict_failures", False))),
+        max_nan_ratio=float(extras.get("max_nan_ratio", train_dict.get("max_nan_ratio", 0.05))),
+        num_workers=int(extras.get("num_workers", train_dict.get("num_workers", 0))),
     )
 
     run_name = str(cfg_raw.get("run_name", ""))
@@ -532,7 +635,10 @@ def main():
         "EFFECTIVE_CONFIG "
         f"task={task_name} epochs={cfg.epochs} batch_size={cfg.batch_size} "
         f"lr={cfg.lr} wd={cfg.weight_decay} freeze_backbone={cfg.freeze_backbone} "
-        f"mode={cfg.mode} train_fraction={cfg.train_fraction} val_fraction={cfg.val_fraction} "
+        f"mode={cfg.mode} data_fraction={fractions['data_fraction']} "
+        f"test_fraction={fractions['test_fraction']} val_ratio={cfg.val_ratio} "
+        f"alignment_mode={cfg.alignment_mode} strict_failures={cfg.strict_failures} "
+        f"record_mode={record_mode} seed={seed} split_seed={split_seed} "
         f"early_stopping_patience={cfg.early_stopping_patience}"
     )
 
@@ -562,13 +668,21 @@ def main():
 
     chunk_size = int(extras.get("graph_cache_chunk_size", 1000))
     lru_chunks = int(extras.get("graph_cache_lru_chunks", 30))
+    # Cache location: explicit cache_root / MALTBOT_CACHE_ROOT wins; then
+    # cache_location=local|drive; default "auto" keeps legacy behaviour
+    # (Drive when mounted).  Prefer local SSD on Colab for training speed.
+    cache_root_cfg = extras.get("cache_root") or os.getenv("MALTBOT_CACHE_ROOT")
+    cache_location = str(extras.get("cache_location", "auto")).lower()
     drive_root = Path("/content/drive/MyDrive")
-    if drive_root.exists():
+    if cache_root_cfg:
+        cache_root = Path(str(cache_root_cfg))
+    elif cache_location == "local":
+        cache_root = Path("/content/maltbot_cache/chgnet_graph_cache") if Path("/content").exists() else Path("data/chgnet_graph_cache")
+    elif cache_location == "drive" or (cache_location == "auto" and drive_root.exists()):
         cache_root = drive_root / "MALTbot-cache" / "chgnet_graph_cache"
-        print(f"[cache] Using Google Drive cache root: {cache_root}")
     else:
         cache_root = Path("data/chgnet_graph_cache")
-        print(f"[cache] Using local cache root: {cache_root}")
+    print(f"[cache] Using cache root: {cache_root} (cache_location={cache_location})")
     graph_cache = ChunkedGraphCache(cache_root / task_name, chunk_size=chunk_size, lru_chunks=lru_chunks)
     print(f"[cache] chunk_size={chunk_size} lru_chunks={lru_chunks}")
 
@@ -577,31 +691,21 @@ def main():
 
     fold_payload = {}
     all_structs = []
-    data_fraction = float(extras.get("data_fraction", 1.0))
-    data_fraction = min(max(data_fraction, 0.0), 1.0)
-
-    cache_fraction = float(extras.get("cache_fraction", data_fraction))
-    cache_fraction = min(max(cache_fraction, 0.0), 1.0)
-
-    # Policy: cache coverage must not be smaller than selected data coverage.
-    if cache_fraction < data_fraction:
+    data_fraction = fractions["data_fraction"]
+    test_fraction = fractions["test_fraction"]
+    if "cache_fraction" in extras:
         print(
-            f"[WARN] cache_fraction({cache_fraction:.4f}) < data_fraction({data_fraction:.4f}); "
-            f"auto-promoting cache_fraction to {data_fraction:.4f}"
+            "[WARN] cache_fraction is deprecated and ignored: the cache is "
+            "built for exactly the selected train/test structures."
         )
-        cache_fraction = data_fraction
-
-    if cache_fraction < 1.0:
-        print(f"[cache] agile cache_fraction={cache_fraction:.3f}: building subset cache only")
-
     print(
         "EFFECTIVE_CONFIG_EXT "
-        f"folds={folds_to_run} data_fraction={data_fraction} cache_fraction={cache_fraction} "
-        f"cache_root={cache_root} freeze_backbone={cfg.freeze_backbone}"
+        f"folds={folds_to_run} data_fraction={data_fraction} "
+        f"test_fraction={test_fraction} cache_root={cache_root} "
+        f"freeze_backbone={cfg.freeze_backbone}"
     )
-
     if str(cache_root).startswith("/content/drive"):
-        print("[WARN] cache_root is on Drive; if epochs are slow, lower cache thrash with larger LRU/chunk-aware settings.")
+        print("[WARN] cache_root is on Drive; prefer cache_location=local for training speed.")
 
     for fold in folds_to_run:
         tr_x, tr_y = task.get_train_and_val_data(fold)
@@ -614,22 +718,23 @@ def main():
         te_x = list(te_x)
         te_y = [float(v) for v in te_y]
         ids = [str(x) for x in ids]
+        full_train_len = len(tr_y)
         full_test_len = len(te_y)
-
-        if data_fraction < 1.0:
-            tr_keep = max(1, int(len(tr_x) * data_fraction)) if len(tr_x) > 0 else 0
-            te_keep = max(1, int(len(te_x) * data_fraction)) if len(te_x) > 0 else 0
-
-            if len(tr_x) > tr_keep:
-                pick = np.random.choice(len(tr_x), size=tr_keep, replace=False)
-                tr_x = [tr_x[i] for i in pick]
-                tr_y = [tr_y[i] for i in pick]
-
-            if len(te_x) > te_keep:
-                pick = np.random.choice(len(te_x), size=te_keep, replace=False)
-                te_x = [te_x[i] for i in pick]
-                te_y = [te_y[i] for i in pick]
-                ids = [ids[i] for i in pick]
+        train_indices = list(range(full_train_len))
+        test_indices = list(range(full_test_len))
+        # Deterministic selection, independent of global RNG state.
+        select_rng = np.random.RandomState(split_seed + int(fold) * 100003)
+        if data_fraction < 1.0 and full_train_len > 0:
+            keep = max(1, int(full_train_len * data_fraction))
+            train_indices = sorted(select_rng.choice(full_train_len, size=keep, replace=False).tolist())
+        if test_fraction < 1.0 and full_test_len > 0:
+            keep = max(1, int(full_test_len * test_fraction))
+            test_indices = sorted(select_rng.choice(full_test_len, size=keep, replace=False).tolist())
+        tr_x = [tr_x[i] for i in train_indices]
+        tr_y = [tr_y[i] for i in train_indices]
+        te_x = [te_x[i] for i in test_indices]
+        te_y = [te_y[i] for i in test_indices]
+        ids = [ids[i] for i in test_indices]
 
         fold_payload[fold] = {
             "train_x": tr_x,
@@ -637,7 +742,10 @@ def main():
             "test_x": te_x,
             "test_y": te_y,
             "test_ids": ids,
+            "full_train_len": full_train_len,
             "full_test_len": full_test_len,
+            "train_indices": train_indices,
+            "test_indices": test_indices,
         }
         all_structs.extend(tr_x)
         all_structs.extend(te_x)
@@ -654,6 +762,7 @@ def main():
 
     fold_mae = {}
     fold_record_meta = {}
+    fold_diagnostics = {}
     any_recorded = False
     for fold in folds_to_run:
         print(f"\n--- Starting Fold: {fold} ---")
@@ -674,6 +783,11 @@ def main():
         if skipped_test > 0:
             print(f"[WARN] fold={fold} skipped test structures missing in cache: {skipped_test}")
 
+        if cfg.strict_failures and (skipped_train > 0 or skipped_test > 0):
+            raise RuntimeError(
+                f"strict_failures: fold={fold} skipped structures "
+                f"(train={skipped_train}, test={skipped_test})"
+            )
         if len(train_pairs) == 0 or len(test_pairs) == 0:
             raise RuntimeError(
                 f"fold={fold} has no usable data after cache filtering "
@@ -695,7 +809,9 @@ def main():
         history_csv = out_dir / f"history_fold_{fold_tag}.csv"
         ckpt_path = out_dir / f"model_fold_{fold_tag}.pth"
 
-        train_one_fold(
+        train_compositions = [composition_fractions(s) for s, _ in train_pairs]
+        test_compositions = [composition_fractions(s) for s, _, _ in test_pairs]
+        diagnostics = train_one_fold(
             model,
             train_refs,
             train_targets,
@@ -704,52 +820,84 @@ def main():
             device,
             history_csv,
             ckpt_path,
+            train_compositions=train_compositions,
+            split_seed=split_seed,
         )
+        alignment_model = diagnostics.pop("_alignment_model", AlignmentModel(mode=cfg.alignment_mode))
 
-        preds = run_predict_on_refs(model, test_refs, graph_cache, device, cfg.batch_size)
+        preds, pred_diag = run_predict_on_refs(
+            model, test_refs, graph_cache, device, cfg.batch_size,
+            return_diagnostics=True,
+        )
+        preds = preds + alignment_model.correction(test_compositions)
+        diagnostics["test_prediction"] = pred_diag
+        diagnostics["skipped_train"] = skipped_train
+        diagnostics["skipped_test"] = skipped_test
+        # Persist exact split provenance for reproducibility.
+        split_payload = {
+            "fold": fold,
+            "seed": seed,
+            "split_seed": split_seed,
+            "data_fraction": data_fraction,
+            "test_fraction": test_fraction,
+            "full_train_len": payload["full_train_len"],
+            "full_test_len": payload["full_test_len"],
+            "selected_train_indices": payload["train_indices"],
+            "selected_test_indices": payload["test_indices"],
+            "selected_test_ids": payload["test_ids"],
+            "inner_train_positions": diagnostics.get("inner_train_positions"),
+            "inner_val_positions": diagnostics.get("inner_val_positions"),
+            "selection_metric": "inner_validation_mae",
+            "test_used_for_selection": False,
+        }
+        (out_dir / f"split_fold_{fold_tag}.json").write_text(
+            json.dumps(split_payload, indent=2), encoding="utf-8"
+        )
+        fold_diagnostics[str(fold)] = diagnostics
 
         full_test_len = int(payload.get("full_test_len", len(test_targets)))
         effective_test_len = len(test_targets)
-        skip_reason = None
-        should_record = True
-        if data_fraction < 1.0:
-            should_record = False
-            skip_reason = f"data_fraction<{1.0}"
-        elif skipped_test > 0:
-            should_record = False
-            skip_reason = f"skipped_test={skipped_test}"
-        elif len(preds) != full_test_len:
-            should_record = False
-            skip_reason = f"len(preds)!={full_test_len}"
-
+        y_true_tmp = np.array(test_targets, dtype=float)
+        nan_count_pre = int((~np.isfinite(preds)).sum())
+        should_record, skip_reason = record_eligibility(
+            record_mode=record_mode,
+            test_fraction=test_fraction,
+            skipped_test=skipped_test,
+            nan_count=nan_count_pre,
+            n_preds=len(preds),
+            full_test_len=full_test_len,
+        )
+        if record_mode == "require" and not should_record:
+            raise RuntimeError(f"record_mode=require but fold {fold} cannot be recorded: {skip_reason}")
         if should_record:
             task.record(fold, preds)
             any_recorded = True
-            fold_record_meta[str(fold)] = {
-                "matbench_recorded": True,
-                "record_skip_reason": None,
-                "full_test_len": full_test_len,
-                "effective_test_len": effective_test_len,
-                "skipped_test": skipped_test,
-            }
         else:
             print(f"[WARN] skip task.record for fold={fold}: {skip_reason}")
-            fold_record_meta[str(fold)] = {
-                "matbench_recorded": False,
-                "record_skip_reason": skip_reason,
-                "full_test_len": full_test_len,
-                "effective_test_len": effective_test_len,
-                "skipped_test": skipped_test,
-            }
+        fold_record_meta[str(fold)] = {
+            "matbench_recorded": bool(should_record),
+            "record_skip_reason": skip_reason,
+            "record_mode": record_mode,
+            "full_test_len": full_test_len,
+            "effective_test_len": effective_test_len,
+            "skipped_test": skipped_test,
+            "nan_count": nan_count_pre,
+        }
 
         y_true = np.array(test_targets, dtype=float)
         mask = np.isfinite(preds)
         nan_count = int((~mask).sum())
         nan_ratio = nan_count / max(1, len(preds))
-        if nan_ratio > 0.05:
+        diagnostics["test_nan_count"] = nan_count
+        diagnostics["test_nan_ratio"] = nan_ratio
+        if cfg.strict_failures and nan_count > 0:
+            raise RuntimeError(
+                f"strict_failures: {nan_count} NaN test predictions on fold {fold}"
+            )
+        if nan_ratio > cfg.max_nan_ratio:
             raise RuntimeError(
                 f"Too many invalid predictions on fold {fold}: "
-                f"{nan_count}/{len(preds)} ({nan_ratio:.2%}) > 5%"
+                f"{nan_count}/{len(preds)} ({nan_ratio:.2%}) > {cfg.max_nan_ratio:.2%}"
             )
 
         if np.any(mask):
@@ -774,8 +922,66 @@ def main():
     except Exception:
         task_scores = None
 
+    def _pkg_version(name: str):
+        try:
+            from importlib.metadata import version
+            return version(name)
+        except Exception:
+            return None
+
+    effective_config = {
+        "task": task_name,
+        "folds": [str(f) for f in folds_to_run],
+        "seed": seed,
+        "split_seed": split_seed,
+        "epochs": cfg.epochs,
+        "batch_size": cfg.batch_size,
+        "lr": cfg.lr,
+        "weight_decay": cfg.weight_decay,
+        "freeze_backbone": cfg.freeze_backbone,
+        "mode": cfg.mode,
+        "data_fraction": data_fraction,
+        "test_fraction": test_fraction,
+        "val_ratio": cfg.val_ratio,
+        "alignment_mode": cfg.alignment_mode,
+        "alignment_ridge": cfg.alignment_ridge,
+        "strict_failures": cfg.strict_failures,
+        "max_nan_ratio": cfg.max_nan_ratio,
+        "record_mode": record_mode,
+        "cache_root": str(cache_root),
+        "cache_location": cache_location,
+        "graph_cache_chunk_size": chunk_size,
+        "graph_cache_lru_chunks": lru_chunks,
+        "num_workers": cfg.num_workers,
+        "early_stopping_patience": cfg.early_stopping_patience,
+        "ignored_legacy_keys": fractions["ignored_legacy_keys"],
+        "selection_metric": "inner_validation_mae",
+        "test_used_for_selection": False,
+    }
+    (out_dir / "effective_config.json").write_text(
+        json.dumps(effective_config, indent=2), encoding="utf-8"
+    )
+
     result = {
         "task": {"name": task_name, "scores": task_scores},
+        "effective_config": effective_config,
+        "protocol": {
+            "data_fraction_semantics": "fraction of fold train pool selected once before inner split",
+            "test_fraction": test_fraction,
+            "is_full_test_evaluation": bool(test_fraction >= 1.0),
+            "record_mode": record_mode,
+            "selection_metric": "inner_validation_mae",
+            "test_used_for_selection": False,
+        },
+        "fold_diagnostics": fold_diagnostics,
+        "versions": {
+            "python": sys.version,
+            "torch": torch.__version__,
+            "chgnet": _pkg_version("chgnet"),
+            "matbench": _pkg_version("matbench"),
+            "pymatgen": _pkg_version("pymatgen"),
+            "numpy": np.__version__,
+        },
         "metrics": {
             "metric_name": "MAE",
             "metric_value": mean_mae,
