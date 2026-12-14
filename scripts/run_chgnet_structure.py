@@ -41,6 +41,7 @@ from energy_alignment import (  # noqa: E402
     nested_fixed_val_indices,
     record_eligibility,
     resolve_fractions,
+    strict_skip_violation,
 )
 
 
@@ -887,13 +888,20 @@ def main():
             if graph_cache.has_structure(s)
         ]
         skipped_test = len(payload["test_x"]) - len(test_pairs)
-        if skipped_test > 0:
+        if skipped_test > 0 and not skip_test_eval:
             print(f"[WARN] fold={fold} skipped test structures missing in cache: {skipped_test}")
 
-        if cfg.strict_failures and (skipped_train > 0 or skipped_test > 0):
+        # With skip_test_eval the test set is deliberately never cached,
+        # so skipped_test == full test size is expected, not a failure.
+        # Train/val skips (and NaN, checked elsewhere) stay strict.
+        violation = strict_skip_violation(
+            skipped_train=skipped_train,
+            skipped_test=skipped_test,
+            skip_test_eval=skip_test_eval,
+        )
+        if cfg.strict_failures and violation is not None:
             raise RuntimeError(
-                f"strict_failures: fold={fold} skipped structures "
-                f"(train={skipped_train}, test={skipped_test})"
+                f"strict_failures: fold={fold} skipped structures ({violation})"
             )
         if len(train_pairs) == 0 or (not skip_test_eval and len(test_pairs) == 0):
             raise RuntimeError(

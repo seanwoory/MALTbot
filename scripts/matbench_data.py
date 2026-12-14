@@ -57,6 +57,20 @@ import numpy as np
 MATBENCH_RANDOM_STATE = 18012019
 N_SPLITS = 5
 
+# ml.materialsproject.org rejects requests without a browser-like
+# User-Agent (HTTP 403 for urllib's default), so send one explicitly.
+DOWNLOAD_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    ),
+    "Accept": "*/*",
+}
+
+
+def _download_request(url: str) -> urllib.request.Request:
+    return urllib.request.Request(url, headers=DOWNLOAD_HEADERS)
+
 TASKS: dict[str, dict[str, Any]] = {
     "matbench_mp_e_form": {
         "url": "https://ml.materialsproject.org/projects/matbench_mp_e_form.json.gz",
@@ -152,7 +166,10 @@ class MatbenchTaskLite:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         print(f"[matbench_data] downloading {self.meta['url']} -> {path}")
-        urllib.request.urlretrieve(self.meta["url"], tmp)
+        with urllib.request.urlopen(_download_request(self.meta["url"])) as resp, \
+                open(tmp, "wb") as f:
+            while chunk := resp.read(1 << 20):
+                f.write(chunk)
         digest = self._sha256(tmp)
         if digest != self.meta["sha256"]:
             tmp.unlink(missing_ok=True)

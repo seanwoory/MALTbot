@@ -10,7 +10,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from matbench_data import TASKS, fold_indices, sample_ids  # noqa: E402
+from matbench_data import (  # noqa: E402
+    TASKS,
+    _download_request,
+    fold_indices,
+    sample_ids,
+)
+
+
+def test_download_request_has_browser_user_agent():
+    # ml.materialsproject.org returns 403 without a browser-like UA.
+    req = _download_request(TASKS["matbench_mp_e_form"]["url"])
+    ua = req.get_header("User-agent")
+    assert ua and "Mozilla/5.0" in ua
 
 
 def test_mp_e_form_fold_sizes_and_heads():
@@ -52,6 +64,7 @@ def test_sample_ids():
 
 
 if __name__ == "__main__":
+    test_download_request_has_browser_user_agent()
     test_mp_e_form_fold_sizes_and_heads()
     test_mp_gap_fold_sizes_and_heads()
     test_folds_partition_dataset()
