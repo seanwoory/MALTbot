@@ -1,0 +1,27 @@
+name: shuffled_atomref_fold0_n1000
+enabled: true
+task:
+  name: matbench_mp_e_form
+  folds: ['fold_0']
+model_config: shuffled_atomref_fold0_n1000
+note: "Negative control: AtomRef coefficients permuted across elements, zero-shot, fit N=1000"
+runner: chgnet_structure
+seed: 42
+params:
+  epochs: 0
+  lr: 1e-3
+  batch_size: 32
+  freeze_backbone: true
+  train_pool_size: 1000
+  fixed_val_size: 5000
+  split_seed: 42
+  alignment_mode: shuffled_atomref
+  alignment_ridge: 1.0e-6
+  strict_failures: true
+  max_nan_ratio: 0.0
+  record_mode: never
+  skip_test_eval: true
+  cache_location: local
+  early_stopping_patience: 1
+  mode: pretrained
+  alignment_shuffle_seed: 1234

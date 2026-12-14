@@ -1,0 +1,25 @@
+name: align_none_fold0_n100
+enabled: true
+task:
+  name: matbench_mp_e_form
+  folds: ['fold_0']
+model_config: align_none_fold0_n100
+note: "Reference-frame scaling H2: frozen none, inner-train N=100, fixed val 5000, test untouched"
+runner: chgnet_structure
+seed: 42
+params:
+  epochs: 10
+  lr: 1e-3
+  batch_size: 32
+  freeze_backbone: true
+  train_pool_size: 100
+  fixed_val_size: 5000
+  split_seed: 42
+  alignment_mode: none
+  alignment_ridge: 1.0e-6
+  strict_failures: true
+  max_nan_ratio: 0.0
+  record_mode: never
+  skip_test_eval: true
+  cache_location: local
+  early_stopping_patience: 3
