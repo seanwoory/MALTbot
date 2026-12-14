@@ -20,6 +20,7 @@ from energy_alignment import (  # noqa: E402
     nested_fixed_val_indices,
     record_eligibility,
     resolve_fractions,
+    strict_skip_violation,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -113,6 +114,27 @@ def test_record_eligibility():
         nan_count=0, n_preds=26550, full_test_len=26550,
     )
     assert not ok
+
+
+def test_strict_skip_violation_skip_test_eval():
+    # Validation-only run: test set never cached, so the whole fold test
+    # (26551 rows) counts as skipped and must not be a strict failure.
+    assert strict_skip_violation(
+        skipped_train=0, skipped_test=26551, skip_test_eval=True
+    ) is None
+    # Train/val skips stay strict even when test eval is skipped.
+    v = strict_skip_violation(
+        skipped_train=3, skipped_test=26551, skip_test_eval=True
+    )
+    assert v is not None and "skipped_train=3" in v and "skipped_test" not in v
+    # When test is evaluated, test skips stay strict.
+    v = strict_skip_violation(
+        skipped_train=0, skipped_test=1, skip_test_eval=False
+    )
+    assert v is not None and "skipped_test=1" in v
+    assert strict_skip_violation(
+        skipped_train=0, skipped_test=0, skip_test_eval=False
+    ) is None
 
 
 def test_shuffled_atomref_is_negative_control():

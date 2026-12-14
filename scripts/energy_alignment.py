@@ -214,6 +214,32 @@ def record_eligibility(
     return True, None
 
 
+def strict_skip_violation(
+    *,
+    skipped_train: int,
+    skipped_test: int,
+    skip_test_eval: bool,
+) -> str | None:
+    """Strict-mode verdict for cache-missing (skipped) structures.
+
+    Train skips (which include the fixed validation block, carved from
+    the train pool) are always a violation.  Test skips are a violation
+    only when the test set is actually evaluated: with
+    ``skip_test_eval=True`` the test structures are deliberately never
+    cached, so every test row counts as "skipped" and must not abort a
+    validation-only run.  NaN predictions are handled separately by the
+    runner and remain strict failures in all modes.
+    """
+    reasons: list[str] = []
+    if skipped_train > 0:
+        reasons.append(f"skipped_train={skipped_train}")
+    if skipped_test > 0 and not skip_test_eval:
+        reasons.append(f"skipped_test={skipped_test}")
+    if reasons:
+        return "; ".join(reasons)
+    return None
+
+
 def nested_fixed_val_indices(
     full_len: int,
     train_size: int,
