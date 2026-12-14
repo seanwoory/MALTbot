@@ -13,7 +13,7 @@ params:
   lr: 1e-3
   batch_size: 64
   freeze_backbone: true
-  train_pool_size: 101202
+  train_pool_size: 101201
   fixed_val_size: 5000
   split_seed: 42
   alignment_mode: atomref
