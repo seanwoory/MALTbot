@@ -7,6 +7,19 @@
 **설정 선택은 고정 validation(5,000개) MAE로만 한다. test는 마지막 1회만
 평가하고, 그 전까지는 캐시조차 만들지 않는다(`skip_test_eval`).**
 
+## 데이터 경로 (matbench 패키지 없음)
+
+Colab Python 3.13에서는 `pip install matbench`가 실패한다(matbench 0.6이
+matminer==0.7.4를 고정하고, pip가 matbench 0.5로 되돌리며 옛
+scikit-learn 소스 빌드에서 죽는다). 그래서 `scripts/matbench_data.py`가
+matminer와 같은 공식 출처(ml.materialsproject.org)에서 데이터 파일을
+직접 받고, matminer `dataset_metadata.json`의 SHA-256으로 검증한 뒤,
+공식 fold 정의(KFold 5, shuffle, random_state=18012019, 파일 순서 기준)를
+numpy로 재현한다. fold가 달라지면 리더보드 비교가 무효가 되므로,
+해시 불일치나 항목 수 불일치는 hard error다. 근거와 세부 사항은
+`scripts/matbench_data.py` 모듈 docstring과 `tests/test_matbench_data.py`에
+고정해 두었다.
+
 ## 성능 도달 전망 (문헌 근거)
 
 | 경로 | 도달 가능 MAE (eV/atom) | 근거 |

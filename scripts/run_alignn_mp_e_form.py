@@ -14,7 +14,7 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 import yaml
-from matbench.bench import MatbenchBenchmark
+from matbench_data import MatbenchBenchmark  # official data+folds, no matbench pkg
 from pymatgen.core import Structure
 
 # try:
