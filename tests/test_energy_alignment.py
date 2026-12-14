@@ -163,6 +163,18 @@ def test_nested_fixed_val_indices():
     else:
         raise AssertionError("expected ValueError when train+val exceeds pool")
 
+    # Boundary: exact fit (train+val == pool) must pass; one over must fail.
+    # Regression: fold-0 pool is 106201, so full train is 101201 + val 5000.
+    tr_full, val_full = nested_fixed_val_indices(106201, 101201, 5000, split_seed=42)
+    assert len(tr_full) == 101201 and len(val_full) == 5000
+    assert not set(tr_full) & set(val_full)
+    try:
+        nested_fixed_val_indices(106201, 101202, 5000, split_seed=42)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError when train+val is pool+1")
+
 
 def test_compute_metrics_reference_diagnostics():
     comps = [{"Fe": 1.0}, {"O": 1.0}] * 10
