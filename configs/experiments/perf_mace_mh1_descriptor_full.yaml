@@ -4,11 +4,19 @@ task:
   name: matbench_mp_e_form
   folds: ['fold_0']
 model_config: perf_mace_mh1_descriptor_full
-note: "Performance: MACE-MH-1 frozen descriptor + head, full data (adapter pending, see scripts/backbones.py)"
-runner: chgnet_structure
+note: "Performance: MACE-MH-1 frozen descriptor + AtomRef + MLP head, full data (enable only after N=5000 beats CHGNet 0.0262 validation MAE)"
+runner: mace_descriptor
 seed: 42
 params:
   backbone: mace_mh1
+  mace_model: mh-1
+  mace_head: mp_pbe_refit_add
+  head_type: mlp
+  head_hidden: 256
+  head_epochs: 200
+  head_lr: 1.0e-3
+  head_weight_decay: 1.0e-4
+  head_batch_size: 256
   epochs: 30
   lr: 1e-3
   batch_size: 64

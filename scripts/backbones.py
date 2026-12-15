@@ -27,8 +27,11 @@ BACKBONES: dict[str, dict] = {
         "reference": "CHGNet MPtrj energy MAE 30 meV/atom; Huang et al. 2025 formation MAE 29.38 meV/atom",
     },
     "mace_mh1": {
+        # Adapter implemented (scripts/run_mace_descriptor.py); stays False
+        # until the Colab smoke gate passes, per the adapter spec.
         "implemented": False,
-        "route": "frozen descriptor extraction (mace-torch, mp_pbe head) + MLP/ridge head",
+        "adapter": "scripts/run_mace_descriptor.py (runner: mace_descriptor)",
+        "route": "frozen descriptor extraction (mace-torch, mp_pbe_refit_add head) + MLP/ridge head",
         "expected_mae_ev_per_atom": "~0.017 claimed for frozen descriptor + head (unmerged PR); treat as unverified",
         "reference": "MACE-MH-1 multi-head foundation model, OMAT-24 pretraining, MPtrj head available",
     },
