@@ -244,6 +244,7 @@ def main() -> None:
         "mlp_head_finetune_freeze",
         "chgnet_structure",
         "alignn",
+        "mace_descriptor",
         # Reserved names for future true CHGNet implementations:
         "chgnet_pretrained_infer",
         "chgnet_head_finetune_freeze",
@@ -361,17 +362,20 @@ def main() -> None:
     # P0 alignment / protocol options pass-through.
     for _key in (
         "alignment_mode", "record_mode", "cache_root", "cache_location", "mode", "backbone",
+        "mace_model", "mace_head", "head_type", "descriptor_cache_root", "device",
     ):
         if _key in params:
             extras[_key] = str(params[_key])
-    for _key in ("alignment_ridge", "max_nan_ratio", "test_fraction", "val_ratio"):
+    for _key in ("alignment_ridge", "max_nan_ratio", "test_fraction", "val_ratio",
+                 "head_ridge_alpha", "head_lr", "head_weight_decay"):
         if _key in params:
             extras[_key] = float(params[_key])
     for _key in ("strict_failures", "skip_test_eval"):
         if _key in params:
             extras[_key] = bool(params[_key])
     for _key in ("num_workers", "split_seed", "graph_cache_chunk_size", "graph_cache_lru_chunks",
-                 "train_pool_size", "fixed_val_size", "alignment_shuffle_seed"):
+                 "train_pool_size", "fixed_val_size", "alignment_shuffle_seed",
+                 "head_hidden", "head_epochs", "head_batch_size"):
         if _key in params:
             extras[_key] = int(params[_key])
     if "folds" in params:
@@ -404,6 +408,8 @@ def main() -> None:
             payload["status"] = "partial"
 
     target_script = "scripts/run_chgnet_mp_e_form.py"
+    if runner == "mace_descriptor":
+        target_script = "scripts/run_mace_descriptor.py"
     if runner in {"chgnet_structure", "chgnet_pretrained_infer", "chgnet_head_finetune_freeze", "chgnet_ensemble3", "alignn"}:
         if runner == "alignn":
             target_script = "scripts/run_alignn_mp_e_form.py"
