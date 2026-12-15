@@ -104,6 +104,36 @@ def parse_results_md() -> list[Row]:
     return rows
 
 
+def parse_results_json() -> list[Row]:
+    """Successful experiments persisted as results/daily/**/results.json.
+
+    Newer runs (reference-frame etc.) are recorded only there and in the
+    README table, not as RESULTS.md pipe lines, so the plot must scan both.
+    """
+    rows: list[Row] = []
+    for path in sorted(REPO_ROOT.glob("results/daily/**/results.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if data.get("status") != "success":
+            continue
+        metric = data.get("metric_value", data.get("metric"))
+        if not isinstance(metric, (int, float)):
+            continue
+        parts = path.parts
+        date = parts[parts.index("daily") + 1] if "daily" in parts else ""
+        if not DATE_RE.match(date):
+            continue
+        task = str(data.get("task_name") or data.get("task") or "matbench_mp_e_form")
+        if task not in TOP5:
+            task = "matbench_mp_e_form"
+        rows.append(Row(date, task, str(data.get("experiment") or path.parent.name),
+                        float(metric), str(metric), str(data.get("note") or ""),
+                        str(path.relative_to(REPO_ROOT))))
+    return rows
+
+
 def render_task_svg(task: str, rows: list[Row]) -> Path:
     task_rows = [r for r in rows if r.task == task]
     task_rows.sort(key=lambda r: (r.date, r.model, r.path))
@@ -130,7 +160,8 @@ def render_task_svg(task: str, rows: list[Row]) -> Path:
 
     ax.set_title(f"Progress — {task} (MAE lower is better)", fontsize=13)
     ax.set_xlabel("Run date")
-    ax.set_ylabel("MAE")
+    ax.set_ylabel("MAE (log scale)")
+    ax.set_yscale("log")
     ax.set_xticks(range(len(x_labels)))
     ax.set_xticklabels(x_labels, rotation=45, ha="right")
     ax.legend(loc="upper right", fontsize=8, ncols=2)
@@ -144,6 +175,8 @@ def render_task_svg(task: str, rows: list[Row]) -> Path:
 def main() -> None:
     ASSET_DIR.mkdir(parents=True, exist_ok=True)
     rows = parse_results_md()
+    seen = {(r.date, r.model, r.metric) for r in rows}
+    rows += [r for r in parse_results_json() if (r.date, r.model, r.metric) not in seen]
 
     targets = ["matbench_mp_e_form", "matbench_mp_gap"]
     generated: list[str] = []
