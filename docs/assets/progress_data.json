@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-14T14:01:13.379549Z",
+  "generated_at": "2026-12-15T07:09:42.781672Z",
   "source": "RESULTS.md",
   "targets": [
     "matbench_mp_e_form",
     "matbench_mp_gap"
   ],
-  "num_rows": 52,
+  "num_rows": 59,
   "generated_files": [
     "docs/assets/progress_matbench_mp_e_form.svg",
     "docs/assets/progress_matbench_mp_gap.svg"
