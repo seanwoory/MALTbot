@@ -133,3 +133,19 @@ if __name__ == "__main__":
     test_configs_match_chgnet_protocol()
     test_runner_registered_and_backbone_gate()
     print("PASS test_mace_adapter")
+
+
+def test_mlp_head_initial_output_is_zero():
+    """Zero-init output layer: head predicts exactly 0 residual at init,
+    for any input, so training starts from the aligned backbone energy."""
+    head = MLPHead(hidden=32, seed=42)
+    params = head._init(dim=16)
+    w1, b1, w2, b2 = params
+    assert np.all(w2 == 0.0) and np.all(b2 == 0.0)
+    rng = np.random.RandomState(0)
+    for scale in (0.01, 1.0, 100.0):
+        x = rng.randn(64, 16) * scale
+        pred, _ = MLPHead._forward(params, x)
+        assert np.all(pred == 0.0), f"nonzero initial output at scale {scale}"
+    # Hidden layer must still be randomly initialized (not degenerate).
+    assert np.any(w1 != 0.0)

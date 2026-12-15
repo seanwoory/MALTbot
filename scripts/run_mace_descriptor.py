@@ -84,10 +84,15 @@ class MLPHead:
 
     def _init(self, dim: int) -> list[np.ndarray]:
         rng = np.random.RandomState(self.seed)
+        # Output layer (w2, b2) is zero-initialized so the head starts as the
+        # identity on the AtomRef-aligned backbone energy: initial residual
+        # prediction is exactly 0.  He init on w2 gave initial output noise
+        # (~1 eV/atom std) far larger than the meV-scale residuals to learn,
+        # which destroyed training (val MAE 0.2047 vs 0.0350 at N=1000).
         return [
             rng.randn(dim, self.hidden) * np.sqrt(2.0 / dim),
             np.zeros(self.hidden),
-            rng.randn(self.hidden) * np.sqrt(2.0 / self.hidden),
+            np.zeros(self.hidden),
             np.zeros(1),
         ]
 
