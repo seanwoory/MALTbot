@@ -140,8 +140,20 @@ def enrich_metric(payload: dict[str, Any], raw: dict[str, Any], stdout: str) -> 
         payload["mean"] = metrics.get("mean")
         payload["std"] = metrics.get("std")
 
-    # 2) raw task.scores fallback
-    scores = (raw.get("task") or {}).get("scores") if isinstance(raw, dict) else None
+    # 1b) top-level headline fields (MACE descriptor runner writes
+    # metric_value/metric_name at top level, with task as a plain string)
+    if payload.get("metric_value") is None and isinstance(raw, dict):
+        mv = raw.get("metric_value")
+        if isinstance(mv, (int, float)):
+            payload["metric_value"] = float(mv)
+            if raw.get("metric_name"):
+                payload["metric_name"] = raw["metric_name"]
+            if raw.get("metric_split"):
+                payload["metric_split"] = raw["metric_split"]
+
+    # 2) raw task.scores fallback (task may be a plain string in some runners)
+    task_obj = raw.get("task") if isinstance(raw, dict) else None
+    scores = task_obj.get("scores") if isinstance(task_obj, dict) else None
     if scores is not None:
         payload.setdefault("task", {})["scores"] = scores
     if payload.get("fold_scores") is None and isinstance(scores, dict):
@@ -492,7 +504,13 @@ def main() -> None:
             raw = json.loads(child_path.read_text(encoding="utf-8"))
             enrich_metric(payload, raw, stdout)
             for _key in ("effective_config", "protocol", "fold_diagnostics", "versions",
-                         "matbench_recorded", "record_skip_reason", "fold_record_meta"):
+                         "matbench_recorded", "record_skip_reason", "fold_record_meta",
+                         "val_metrics", "best_val_mae", "dummy_mae", "alignment",
+                         "head", "backbone", "mace_model", "mace_head",
+                         "descriptor_dim", "descriptor_extraction_failed",
+                         "n_inner_train", "n_inner_val", "metric_split",
+                         "headline_metric_split", "test_evaluated", "skip_test_eval",
+                         "package_versions"):
                 if _key in raw:
                     payload[_key] = raw[_key]
             payload["dataset_size"] = raw.get("dataset_size")

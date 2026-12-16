@@ -361,7 +361,7 @@ def main() -> None:
     (out_dir / "results.json").write_text(
         json.dumps(payload, indent=2), encoding="utf-8"
     )
-    print(f"Wrote {out_dir / 'results.json'}")
+    print(f"Wrote: {out_dir / 'results.json'}")
 
 
 if __name__ == "__main__":
