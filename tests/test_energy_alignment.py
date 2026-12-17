@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from energy_alignment import (  # noqa: E402
+    composition_matrix,
     compute_metrics,
     fit_alignment,
     nested_fixed_val_indices,
@@ -201,6 +202,18 @@ def test_data_multiplier_measured_range_only():
     assert lower and abs(mult - 20.0) < 1e-9
     mult, lower = data_multiplier(curve, 100, 2.0)
     assert mult is None
+
+
+def test_composition_matrix_fixed_elements():
+    train = [{"Fe": 0.5, "O": 0.5}, {"Fe": 1.0}]
+    matrix, elements = composition_matrix(train)
+    assert elements == ["Fe", "O"]
+    assert matrix.tolist() == [[0.5, 0.5], [1.0, 0.0]]
+    # Validation compositions reuse the train element set; unseen elements
+    # are ignored instead of extending the feature space.
+    val, val_elements = composition_matrix([{"O": 0.5, "Xe": 0.5}], elements)
+    assert val_elements == elements
+    assert val.tolist() == [[0.0, 0.5]]
 
 
 if __name__ == "__main__":
