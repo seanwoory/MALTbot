@@ -86,6 +86,24 @@ def composition_fractions(structure) -> dict[str, float]:
     return out
 
 
+def composition_matrix(compositions, elements=None):
+    """Atomic-fraction feature matrix for a composition-aware readout head.
+
+    ``elements`` fixes the column order (pass the inner-train element set at
+    prediction time); when omitted it is the sorted union over ``compositions``.
+    Elements outside the fixed set are ignored, so validation compositions
+    never extend the feature space.
+    """
+    if elements is None:
+        elements = sorted({el for comp in compositions for el in comp})
+    index = {el: i for i, el in enumerate(elements)}
+    matrix = np.zeros((len(compositions), len(elements)), dtype=float)
+    for row, comp in enumerate(compositions):
+        for el, frac in comp.items():
+            if el in index:
+                matrix[row, index[el]] = float(frac)
+    return matrix, list(elements)
+
 def fit_alignment(
     mode: str,
     compositions: Sequence[Mapping[str, float]],

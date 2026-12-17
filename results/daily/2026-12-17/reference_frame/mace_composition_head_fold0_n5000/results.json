@@ -1,0 +1,481 @@
+{
+  "experiment": "mace_composition_head_fold0_n5000",
+  "task": {
+    "name": "matbench_mp_e_form"
+  },
+  "status": "success",
+  "metric": 0.11491532337449585,
+  "metric_name": "validation_MAE",
+  "metric_value": 0.11491532337449585,
+  "metric_unit": "eV/atom",
+  "fold_scores": null,
+  "mean": null,
+  "std": null,
+  "train_wall_time_sec": 249.242,
+  "dataset_size": null,
+  "num_params": null,
+  "seed": 42,
+  "model_config": "mace_composition_head_fold0_n5000",
+  "note": "Control (H1/H2): MACE-MH-1 frozen descriptor, composition_head alignment, N=5000, fixed val 5000, test untouched",
+  "exp_config_path": "configs/experiments/mace_composition_head_fold0_n5000.yaml",
+  "exp_params": {
+    "backbone": "mace_mh1",
+    "mace_model": "mh-1",
+    "mace_head": "mp_pbe_refit_add",
+    "head_type": "mlp",
+    "head_hidden": 256,
+    "head_epochs": 200,
+    "head_lr": 0.001,
+    "head_weight_decay": 0.0001,
+    "head_batch_size": 256,
+    "epochs": 200,
+    "lr": 0.001,
+    "batch_size": 256,
+    "freeze_backbone": true,
+    "train_pool_size": 5000,
+    "fixed_val_size": 5000,
+    "split_seed": 42,
+    "alignment_mode": "composition_head",
+    "alignment_ridge": 1e-06,
+    "strict_failures": true,
+    "max_nan_ratio": 0.0,
+    "record_mode": "never",
+    "skip_test_eval": true,
+    "cache_location": "local",
+    "early_stopping_patience": 20
+  },
+  "output_path": "results/daily/2026-12-17/reference_frame/mace_composition_head_fold0_n5000/results.json",
+  "env": {
+    "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+    "git_commit": "a1a0a341326742aac4ab2d47521bf8037d0db7a3",
+    "torch": "2.14.1+cu130",
+    "cuda_available": true,
+    "gpu_type": "Tesla T4"
+  },
+  "effective_params": {
+    "backbone": "mace_mh1",
+    "mace_model": "mh-1",
+    "mace_head": "mp_pbe_refit_add",
+    "head_type": "mlp",
+    "head_hidden": 256,
+    "head_epochs": 200,
+    "head_lr": 0.001,
+    "head_weight_decay": 0.0001,
+    "head_batch_size": 256,
+    "epochs": 200,
+    "lr": 0.001,
+    "batch_size": 256,
+    "freeze_backbone": true,
+    "train_pool_size": 5000,
+    "fixed_val_size": 5000,
+    "split_seed": 42,
+    "alignment_mode": "composition_head",
+    "alignment_ridge": 1e-06,
+    "strict_failures": true,
+    "max_nan_ratio": 0.0,
+    "record_mode": "never",
+    "skip_test_eval": true,
+    "cache_location": "local",
+    "early_stopping_patience": 20
+  },
+  "run": {
+    "returncode": 0,
+    "stdout_tail": "EFFECTIVE_CONFIG task=matbench_mp_e_form fold=0 backbone=mace_mh1 model=mh-1 mace_head=mp_pbe_refit_add head_type=mlp alignment_mode=composition_head train_pool_size=5000 fixed_val_size=5000 split_seed=42 seed=42 strict_failures=True skip_test_eval=True\n[cache] data/mace_descriptor_cache/matbench_mp_e_form_mh-1_mp_pbe_refit_add.npz entries=10000 selected=10000\n/usr/local/lib/python3.13/dist-packages/e3nn/o3/_wigner.py:10: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.\n  _Jd, _W3j_flat, _W3j_indices = torch.load(os.path.join(os.path.dirname(__file__), 'constants.pt'))\n/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.\n  warnings.warn(\n/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.\n  warnings.warn(\ncuequivariance or cuequivariance_torch is not available. Cuequivariance acceleration will be disabled.\nUsing Materials Project MACE for MACECalculator with /root/.cache/mace/macemh1model\nUsing float32 for MACECalculator, which is faster but less accurate. Recommended for MD. Use float64 for geometry optimization.\n/usr/local/lib/python3.13/dist-packages/mace/calculators/mace.py:274: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.\n  torch.load(f=model_path, map_location=device)\n/usr/local/lib/python3.13/dist-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.\n  warnings.warn(\n/usr/local/lib/python3.13/dist-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.\n  warnings.warn(\n/usr/local/lib/python3.13/dist-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.\n  warnings.warn(\nWARNING:root:Default dtype float32 does not match model dtype float64, converting models to float32.\n[descriptors] dim=1024 failed=0\nFold 0 validation MAE: 0.114915 (test skipped)\nWrote: results/daily/2026-12-17/reference_frame/mace_composition_head_fold0_n5000/results.json",
+    "stderr_tail": "EFFECTIVE_CONFIG task=matbench_mp_e_form fold=0 backbone=mace_mh1 model=mh-1 mace_head=mp_pbe_refit_add head_type=mlp alignment_mode=composition_head train_pool_size=5000 fixed_val_size=5000 split_seed=42 seed=42 strict_failures=True skip_test_eval=True\n[cache] data/mace_descriptor_cache/matbench_mp_e_form_mh-1_mp_pbe_refit_add.npz entries=10000 selected=10000\n/usr/local/lib/python3.13/dist-packages/e3nn/o3/_wigner.py:10: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.\n  _Jd, _W3j_flat, _W3j_indices = torch.load(os.path.join(os.path.dirname(__file__), 'constants.pt'))\n/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.\n  warnings.warn(\n/usr/local/lib/python3.13/dist-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.\n  warnings.warn(\ncuequivariance or cuequivariance_torch is not available. Cuequivariance acceleration will be disabled.\nUsing Materials Project MACE for MACECalculator with /root/.cache/mace/macemh1model\nUsing float32 for MACECalculator, which is faster but less accurate. Recommended for MD. Use float64 for geometry optimization.\n/usr/local/lib/python3.13/dist-packages/mace/calculators/mace.py:274: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.\n  torch.load(f=model_path, map_location=device)\n/usr/local/lib/python3.13/dist-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.\n  warnings.warn(\n/usr/local/lib/python3.13/dist-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.\n  warnings.warn(\n/usr/local/lib/python3.13/dist-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.\n  warnings.warn(\nWARNING:root:Default dtype float32 does not match model dtype float64, converting models to float32.\n[descriptors] dim=1024 failed=0\nFold 0 validation MAE: 0.114915 (test skipped)\nWrote: results/daily/2026-12-17/reference_frame/mace_composition_head_fold0_n5000/results.json"
+  },
+  "metric_split": "validation",
+  "effective_config": {
+    "seed": 42,
+    "split_seed": 42,
+    "fold": 0,
+    "train_pool_size": 5000,
+    "fixed_val_size": 5000,
+    "alignment_mode": "composition_head",
+    "head_type": "mlp",
+    "strict_failures": true
+  },
+  "val_metrics": {
+    "n": 5000,
+    "nan_count": 0,
+    "mae": 0.11491532337449585,
+    "rmse": 0.22531570397097683,
+    "bias": 0.008246846585309215,
+    "pearson": 0.9820584023287294,
+    "per_element_bias": {
+      "Ac": {
+        "bias": 0.19391790012053184,
+        "count": 9
+      },
+      "Ag": {
+        "bias": -0.05404634185224493,
+        "count": 124
+      },
+      "Al": {
+        "bias": -0.023499319886465572,
+        "count": 257
+      },
+      "As": {
+        "bias": 0.08556001597358114,
+        "count": 140
+      },
+      "Au": {
+        "bias": -0.018676336346829126,
+        "count": 89
+      },
+      "B": {
+        "bias": -0.026584811832122402,
+        "count": 248
+      },
+      "Ba": {
+        "bias": -0.007672722654692603,
+        "count": 247
+      },
+      "Be": {
+        "bias": -0.010234564387695379,
+        "count": 42
+      },
+      "Bi": {
+        "bias": -0.015203068888715757,
+        "count": 156
+      },
+      "Br": {
+        "bias": -0.004533754366850372,
+        "count": 120
+      },
+      "C": {
+        "bias": -0.023045733451711296,
+        "count": 343
+      },
+      "Ca": {
+        "bias": 0.029415168379740977,
+        "count": 236
+      },
+      "Cd": {
+        "bias": -0.023281413098719433,
+        "count": 123
+      },
+      "Ce": {
+        "bias": -0.002180444312375456,
+        "count": 140
+      },
+      "Cl": {
+        "bias": -0.00949398232878514,
+        "count": 214
+      },
+      "Co": {
+        "bias": 0.016177318197041376,
+        "count": 386
+      },
+      "Cr": {
+        "bias": 0.006812804369929907,
+        "count": 181
+      },
+      "Cs": {
+        "bias": -0.05394758710717579,
+        "count": 114
+      },
+      "Cu": {
+        "bias": 0.006899720282844127,
+        "count": 352
+      },
+      "Dy": {
+        "bias": 0.013678826290189879,
+        "count": 78
+      },
+      "Er": {
+        "bias": 0.04264435877153116,
+        "count": 86
+      },
+      "Eu": {
+        "bias": -0.021511418976263942,
+        "count": 57
+      },
+      "F": {
+        "bias": -0.03652976682892632,
+        "count": 365
+      },
+      "Fe": {
+        "bias": 0.02443516738613123,
+        "count": 411
+      },
+      "Ga": {
+        "bias": -0.000758241127019249,
+        "count": 179
+      },
+      "Gd": {
+        "bias": -0.18234062343075175,
+        "count": 52
+      },
+      "Ge": {
+        "bias": 0.02472183832975044,
+        "count": 170
+      },
+      "H": {
+        "bias": -0.09334776309025039,
+        "count": 376
+      },
+      "Hf": {
+        "bias": -0.030301110034678,
+        "count": 85
+      },
+      "Hg": {
+        "bias": -0.0320431499752503,
+        "count": 95
+      },
+      "Ho": {
+        "bias": -0.014274873483210878,
+        "count": 85
+      },
+      "I": {
+        "bias": -0.02709455850557262,
+        "count": 112
+      },
+      "In": {
+        "bias": -0.008903198477957203,
+        "count": 127
+      },
+      "Ir": {
+        "bias": 0.011252338322067217,
+        "count": 57
+      },
+      "K": {
+        "bias": 0.0027422804150031084,
+        "count": 260
+      },
+      "La": {
+        "bias": -0.0021559840028529892,
+        "count": 167
+      },
+      "Li": {
+        "bias": 0.0009491479774209354,
+        "count": 733
+      },
+      "Lu": {
+        "bias": 0.0744016529507937,
+        "count": 55
+      },
+      "Mg": {
+        "bias": -0.007897500162788382,
+        "count": 417
+      },
+      "Mn": {
+        "bias": 0.008719372899841343,
+        "count": 420
+      },
+      "Mo": {
+        "bias": 0.004118382386320807,
+        "count": 191
+      },
+      "N": {
+        "bias": -0.029340471635091358,
+        "count": 369
+      },
+      "Na": {
+        "bias": -0.01650739030957653,
+        "count": 292
+      },
+      "Nb": {
+        "bias": 0.008937322302869182,
+        "count": 133
+      },
+      "Nd": {
+        "bias": 0.005299090189326848,
+        "count": 93
+      },
+      "Ni": {
+        "bias": 0.022832402753896554,
+        "count": 256
+      },
+      "Np": {
+        "bias": -0.12113396090653869,
+        "count": 15
+      },
+      "O": {
+        "bias": -0.004020047837963463,
+        "count": 2418
+      },
+      "Os": {
+        "bias": -0.019363964042582855,
+        "count": 26
+      },
+      "P": {
+        "bias": 0.005958650648726228,
+        "count": 542
+      },
+      "Pa": {
+        "bias": 0.1729567813835055,
+        "count": 18
+      },
+      "Pb": {
+        "bias": 0.002464689029220819,
+        "count": 95
+      },
+      "Pd": {
+        "bias": -0.010148711968204221,
+        "count": 121
+      },
+      "Pm": {
+        "bias": 0.01387422526376727,
+        "count": 20
+      },
+      "Pr": {
+        "bias": 0.03071776372660143,
+        "count": 97
+      },
+      "Pt": {
+        "bias": -0.01714748712824622,
+        "count": 101
+      },
+      "Pu": {
+        "bias": -0.09984180884147355,
+        "count": 22
+      },
+      "Rb": {
+        "bias": -0.0035723948519927277,
+        "count": 132
+      },
+      "Re": {
+        "bias": -0.03597450093580401,
+        "count": 43
+      },
+      "Rh": {
+        "bias": -0.05846358975240383,
+        "count": 84
+      },
+      "Ru": {
+        "bias": 0.022449017456139718,
+        "count": 80
+      },
+      "S": {
+        "bias": 0.0025782299700159305,
+        "count": 432
+      },
+      "Sb": {
+        "bias": 0.007934097665644112,
+        "count": 181
+      },
+      "Sc": {
+        "bias": -0.020421336669162383,
+        "count": 88
+      },
+      "Se": {
+        "bias": -0.006219284205160578,
+        "count": 204
+      },
+      "Si": {
+        "bias": 0.02523350899105198,
+        "count": 363
+      },
+      "Sm": {
+        "bias": 0.021188966651610956,
+        "count": 105
+      },
+      "Sn": {
+        "bias": 0.004572518109869032,
+        "count": 201
+      },
+      "Sr": {
+        "bias": -0.01618684241081796,
+        "count": 200
+      },
+      "Ta": {
+        "bias": 0.01901451437168842,
+        "count": 73
+      },
+      "Tb": {
+        "bias": 0.030578978370131907,
+        "count": 88
+      },
+      "Tc": {
+        "bias": -0.07099757768223,
+        "count": 18
+      },
+      "Te": {
+        "bias": 0.03140085529331768,
+        "count": 170
+      },
+      "Th": {
+        "bias": -0.048566198041855524,
+        "count": 31
+      },
+      "Ti": {
+        "bias": -0.017012383239696376,
+        "count": 200
+      },
+      "Tl": {
+        "bias": -0.0568795678418705,
+        "count": 121
+      },
+      "Tm": {
+        "bias": 0.0422507666035454,
+        "count": 54
+      },
+      "U": {
+        "bias": 0.03432289138211875,
+        "count": 91
+      },
+      "V": {
+        "bias": 0.022398004991751073,
+        "count": 295
+      },
+      "W": {
+        "bias": 0.04482650798598692,
+        "count": 161
+      },
+      "Y": {
+        "bias": -0.017517904498870918,
+        "count": 149
+      },
+      "Yb": {
+        "bias": -0.013123751188378344,
+        "count": 65
+      },
+      "Zn": {
+        "bias": -0.005547841967950739,
+        "count": 222
+      },
+      "Zr": {
+        "bias": -0.016304047759105964,
+        "count": 113
+      }
+    },
+    "residual_composition_r2": 0.06787211190731379
+  },
+  "best_val_mae": 0.11491532337449585,
+  "dummy_mae": 1.0098804544544353,
+  "alignment": {
+    "mode": "composition_head",
+    "scalar_offset": 0.0,
+    "elements": [],
+    "coefficients": [],
+    "ridge": 1e-06,
+    "fit_n": 5000,
+    "fit_residual_mae_before": 4.421645784138907,
+    "fit_residual_mae_after": 4.421645784138907,
+    "fit_split": "inner_train_only",
+    "shuffle_seed": null
+  },
+  "head": {
+    "head_type": "mlp",
+    "hidden": 256,
+    "best_epoch": 127,
+    "epochs_run": 147
+  },
+  "backbone": "mace_mh1",
+  "mace_model": "mh-1",
+  "mace_head": "mp_pbe_refit_add",
+  "descriptor_dim": 1024,
+  "descriptor_extraction_failed": 0,
+  "n_inner_train": 5000,
+  "n_inner_val": 5000,
+  "headline_metric_split": "validation",
+  "test_evaluated": false,
+  "skip_test_eval": true,
+  "package_versions": {
+    "mace-torch": "0.3.17",
+    "e3nn": "0.4.4",
+    "torch": "2.14.1+cu130",
+    "numpy": "2.4.6"
+  },
+  "source_output_path": "results/daily/2026-12-17/reference_frame/mace_composition_head_fold0_n5000/results.json"
+}

@@ -34,6 +34,7 @@ from energy_alignment import (
     ALIGNMENT_MODES,
     AlignmentModel,
     composition_fractions,
+    composition_matrix,
     compute_metrics,
     fit_alignment,
     nested_fixed_val_indices,
@@ -290,11 +291,22 @@ def main() -> None:
 
     mean, std = desc_tr.mean(axis=0), desc_tr.std(axis=0)
     std = np.where(std > 0, std, 1.0)
+    x_tr = (desc_tr - mean) / std
+    x_val = (desc_val - mean) / std
+    composition_elements: list[str] = []
+    if alignment_mode == "composition_head":
+        # No explicit correction: the head itself must absorb the reference
+        # offset, so it needs the composition as input. Without this the
+        # mode is identical to "none" for a descriptor-only head.
+        comp_x_tr, composition_elements = composition_matrix(comp_tr)
+        comp_x_val, _ = composition_matrix(comp_val, composition_elements)
+        x_tr = np.hstack([x_tr, comp_x_tr])
+        x_val = np.hstack([x_val, comp_x_val])
     head, head_info = train_head(
-        head_type, (desc_tr - mean) / std, resid_tr,
-        (desc_val - mean) / std, resid_val, params, seed,
+        head_type, x_tr, resid_tr, x_val, resid_val, params, seed,
     )
-    val_pred = e_val + alignment.correction(comp_val) + head.predict((desc_val - mean) / std)
+    head_info["composition_feature_dim"] = len(composition_elements)
+    val_pred = e_val + alignment.correction(comp_val) + head.predict(x_val)
     val_metrics = compute_metrics(y_val, val_pred, comp_val)
     dummy_mae = float(np.mean(np.abs(y_val - np.mean(y_tr))))
     print(f"Fold {fold} validation MAE: {val_metrics['mae']:.6f} (test skipped)")
