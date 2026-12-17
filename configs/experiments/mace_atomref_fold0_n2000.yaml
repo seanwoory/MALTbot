@@ -1,0 +1,34 @@
+name: mace_atomref_fold0_n2000
+enabled: true
+task:
+  name: matbench_mp_e_form
+  folds: ['fold_0']
+model_config: mace_atomref_fold0_n2000
+note: "Backbone crossover midpoint n2000"
+runner: mace_descriptor
+seed: 42
+params:
+  backbone: mace_mh1
+  mace_model: mh-1
+  mace_head: mp_pbe_refit_add
+  head_type: mlp
+  head_hidden: 256
+  head_epochs: 200
+  head_lr: 1.0e-3
+  head_weight_decay: 1.0e-4
+  head_batch_size: 256
+  epochs: 200
+  lr: 1.0e-3
+  batch_size: 256
+  freeze_backbone: true
+  train_pool_size: 2000
+  fixed_val_size: 5000
+  split_seed: 42
+  alignment_mode: atomref
+  alignment_ridge: 1.0e-6
+  strict_failures: true
+  max_nan_ratio: 0.0
+  record_mode: never
+  skip_test_eval: true
+  cache_location: local
+  early_stopping_patience: 20
