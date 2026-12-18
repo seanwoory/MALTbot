@@ -1,10 +1,10 @@
 name: perf_mace_mh1_descriptor_full
-enabled: false
+enabled: true
 task:
   name: matbench_mp_e_form
   folds: ['fold_0']
 model_config: perf_mace_mh1_descriptor_full
-note: "Performance: MACE-MH-1 frozen descriptor + AtomRef + MLP head, full data (enable only after N=5000 beats CHGNet 0.0262 validation MAE)"
+note: "Performance: MACE-MH-1 frozen descriptor + AtomRef + MLP head, full data (gate 1 N=5000 criterion met 2026-12-17: 3-seed mean 0.020702 vs CHGNet 0.026206; N=1000 direction condition unmet)"
 runner: mace_descriptor
 seed: 42
 params:
