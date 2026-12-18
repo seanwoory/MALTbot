@@ -111,7 +111,7 @@ def test_configs_match_chgnet_protocol():
         assert p["mace_head"] == "mp_pbe_refit_add"
     perf = yaml.safe_load(
         (REPO / "configs/experiments/perf_mace_mh1_descriptor_full.yaml").read_text())
-    assert perf["runner"] == "mace_descriptor" and perf["enabled"] is False
+    assert perf["runner"] == "mace_descriptor" and perf["enabled"] is True
     assert perf["params"]["train_pool_size"] + perf["params"]["fixed_val_size"] == 106201
 
 
