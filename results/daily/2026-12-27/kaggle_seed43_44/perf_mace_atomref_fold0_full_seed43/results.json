@@ -1,0 +1,652 @@
+{
+  "experiment": "perf_mace_atomref_fold0_full_seed43",
+  "task": {
+    "name": "matbench_mp_e_form"
+  },
+  "status": "success",
+  "metric": 0.014802173322030836,
+  "metric_name": "validation_MAE",
+  "metric_value": 0.014802173322030836,
+  "metric_unit": "eV/atom",
+  "fold_scores": null,
+  "mean": null,
+  "std": null,
+  "train_wall_time_sec": 5837.514,
+  "dataset_size": null,
+  "num_params": null,
+  "seed": 43,
+  "model_config": "perf_mace_atomref_fold0_full_seed43",
+  "note": "Performance mainline full-data fold0 seed43",
+  "exp_config_path": "configs/experiments/perf_mace_atomref_fold0_full_seed43.yaml",
+  "exp_params": {
+    "backbone": "mace_mh1",
+    "mace_model": "mh-1",
+    "mace_head": "mp_pbe_refit_add",
+    "head_type": "mlp",
+    "head_hidden": 256,
+    "head_epochs": 200,
+    "head_lr": 0.001,
+    "head_weight_decay": 0.0001,
+    "head_batch_size": 256,
+    "epochs": 200,
+    "lr": 0.001,
+    "batch_size": 256,
+    "freeze_backbone": true,
+    "train_pool_size": 101201,
+    "fixed_val_size": 5000,
+    "split_seed": 42,
+    "alignment_mode": "atomref",
+    "alignment_ridge": 1e-06,
+    "strict_failures": true,
+    "max_nan_ratio": 0.0,
+    "record_mode": "never",
+    "skip_test_eval": true,
+    "cache_location": "local",
+    "early_stopping_patience": 20
+  },
+  "output_path": "results/daily/2026-12-27/kaggle_seed43_44/perf_mace_atomref_fold0_full_seed43/results.json",
+  "env": {
+    "python": "3.13.16 (main, Oct  1 2026, 15:40:24) [GCC 13.3.0]",
+    "git_commit": "83b685b014dc23030f376973d788d42b500e4517",
+    "torch": "2.11.0+cu130",
+    "cuda_available": true,
+    "gpu_type": "Tesla T4"
+  },
+  "effective_params": {
+    "backbone": "mace_mh1",
+    "mace_model": "mh-1",
+    "mace_head": "mp_pbe_refit_add",
+    "head_type": "mlp",
+    "head_hidden": 256,
+    "head_epochs": 200,
+    "head_lr": 0.001,
+    "head_weight_decay": 0.0001,
+    "head_batch_size": 256,
+    "epochs": 200,
+    "lr": 0.001,
+    "batch_size": 256,
+    "freeze_backbone": true,
+    "train_pool_size": 101201,
+    "fixed_val_size": 5000,
+    "split_seed": 42,
+    "alignment_mode": "atomref",
+    "alignment_ridge": 1e-06,
+    "strict_failures": true,
+    "max_nan_ratio": 0.0,
+    "record_mode": "never",
+    "skip_test_eval": true,
+    "cache_location": "local",
+    "early_stopping_patience": 20
+  },
+  "run": {
+    "returncode": 0,
+    "stdout_tail": "Downloading: 86.8% (49.0 MB / 56.5 MB)\nDownloading: 87.2% (49.2 MB / 56.5 MB)\nDownloading: 87.7% (49.5 MB / 56.5 MB)\nDownloading: 88.1% (49.8 MB / 56.5 MB)\nDownloading: 88.5% (50.0 MB / 56.5 MB)\nDownloading: 89.0% (50.2 MB / 56.5 MB)\nDownloading: 89.4% (50.5 MB / 56.5 MB)\nDownloading: 89.9% (50.8 MB / 56.5 MB)\nDownloading: 90.3% (51.0 MB / 56.5 MB)\nDownloading: 90.8% (51.2 MB / 56.5 MB)\nDownloading: 91.2% (51.5 MB / 56.5 MB)\nDownloading: 91.6% (51.8 MB / 56.5 MB)\nDownloading: 92.1% (52.0 MB / 56.5 MB)\nDownloading: 92.5% (52.2 MB / 56.5 MB)\nDownloading: 93.0% (52.5 MB / 56.5 MB)\nDownloading: 93.4% (52.8 MB / 56.5 MB)\nDownloading: 93.9% (53.0 MB / 56.5 MB)\nDownloading: 94.3% (53.2 MB / 56.5 MB)\nDownloading: 94.7% (53.5 MB / 56.5 MB)\nDownloading: 95.2% (53.8 MB / 56.5 MB)\nDownloading: 95.6% (54.0 MB / 56.5 MB)\nDownloading: 96.1% (54.2 MB / 56.5 MB)\nDownloading: 96.5% (54.5 MB / 56.5 MB)\nDownloading: 97.0% (54.8 MB / 56.5 MB)\nDownloading: 97.4% (55.0 MB / 56.5 MB)\nDownloading: 97.8% (55.2 MB / 56.5 MB)\nDownloading: 98.3% (55.5 MB / 56.5 MB)\nDownloading: 98.7% (55.8 MB / 56.5 MB)\nDownloading: 99.2% (56.0 MB / 56.5 MB)\nDownloading: 99.6% (56.2 MB / 56.5 MB)\nDownloading: 100.0% (56.5 MB / 56.5 MB)\nCached MACE model to /root/.cache/mace/macemh1model\nUsing Materials Project MACE for MACECalculator with /root/.cache/mace/macemh1model\nUsing float32 for MACECalculator, which is faster but less accurate. Recommended for MD. Use float64 for geometry optimization.\n/usr/local/lib/python3.13/dist-packages/mace/calculators/mace.py:274: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.\n  torch.load(f=model_path, map_location=device)\nWARNING:root:Default dtype float32 does not match model dtype float64, converting models to float32.\n[descriptors] dim=1024 failed=0\nFold 0 validation MAE: 0.014802 (test skipped)\nWrote: results/daily/2026-12-27/kaggle_seed43_44/perf_mace_atomref_fold0_full_seed43/results.json",
+    "stderr_tail": "Downloading: 86.8% (49.0 MB / 56.5 MB)\nDownloading: 87.2% (49.2 MB / 56.5 MB)\nDownloading: 87.7% (49.5 MB / 56.5 MB)\nDownloading: 88.1% (49.8 MB / 56.5 MB)\nDownloading: 88.5% (50.0 MB / 56.5 MB)\nDownloading: 89.0% (50.2 MB / 56.5 MB)\nDownloading: 89.4% (50.5 MB / 56.5 MB)\nDownloading: 89.9% (50.8 MB / 56.5 MB)\nDownloading: 90.3% (51.0 MB / 56.5 MB)\nDownloading: 90.8% (51.2 MB / 56.5 MB)\nDownloading: 91.2% (51.5 MB / 56.5 MB)\nDownloading: 91.6% (51.8 MB / 56.5 MB)\nDownloading: 92.1% (52.0 MB / 56.5 MB)\nDownloading: 92.5% (52.2 MB / 56.5 MB)\nDownloading: 93.0% (52.5 MB / 56.5 MB)\nDownloading: 93.4% (52.8 MB / 56.5 MB)\nDownloading: 93.9% (53.0 MB / 56.5 MB)\nDownloading: 94.3% (53.2 MB / 56.5 MB)\nDownloading: 94.7% (53.5 MB / 56.5 MB)\nDownloading: 95.2% (53.8 MB / 56.5 MB)\nDownloading: 95.6% (54.0 MB / 56.5 MB)\nDownloading: 96.1% (54.2 MB / 56.5 MB)\nDownloading: 96.5% (54.5 MB / 56.5 MB)\nDownloading: 97.0% (54.8 MB / 56.5 MB)\nDownloading: 97.4% (55.0 MB / 56.5 MB)\nDownloading: 97.8% (55.2 MB / 56.5 MB)\nDownloading: 98.3% (55.5 MB / 56.5 MB)\nDownloading: 98.7% (55.8 MB / 56.5 MB)\nDownloading: 99.2% (56.0 MB / 56.5 MB)\nDownloading: 99.6% (56.2 MB / 56.5 MB)\nDownloading: 100.0% (56.5 MB / 56.5 MB)\nCached MACE model to /root/.cache/mace/macemh1model\nUsing Materials Project MACE for MACECalculator with /root/.cache/mace/macemh1model\nUsing float32 for MACECalculator, which is faster but less accurate. Recommended for MD. Use float64 for geometry optimization.\n/usr/local/lib/python3.13/dist-packages/mace/calculators/mace.py:274: UserWarning: Environment variable TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD detected, since the`weights_only` argument was not explicitly passed to `torch.load`, forcing weights_only=False.\n  torch.load(f=model_path, map_location=device)\nWARNING:root:Default dtype float32 does not match model dtype float64, converting models to float32.\n[descriptors] dim=1024 failed=0\nFold 0 validation MAE: 0.014802 (test skipped)\nWrote: results/daily/2026-12-27/kaggle_seed43_44/perf_mace_atomref_fold0_full_seed43/results.json"
+  },
+  "metric_split": "validation",
+  "effective_config": {
+    "seed": 43,
+    "split_seed": 42,
+    "fold": 0,
+    "train_pool_size": 101201,
+    "fixed_val_size": 5000,
+    "alignment_mode": "atomref",
+    "head_type": "mlp",
+    "strict_failures": true
+  },
+  "val_metrics": {
+    "n": 5000,
+    "nan_count": 0,
+    "mae": 0.014802173322030836,
+    "rmse": 0.07758839047469672,
+    "bias": -0.00033326767971229783,
+    "pearson": 0.997807768518987,
+    "per_element_bias": {
+      "Ac": {
+        "bias": -0.0044056576042164975,
+        "count": 9
+      },
+      "Ag": {
+        "bias": 0.001206863484869245,
+        "count": 124
+      },
+      "Al": {
+        "bias": 0.00043601060501302565,
+        "count": 257
+      },
+      "As": {
+        "bias": 0.0003933814664725909,
+        "count": 140
+      },
+      "Au": {
+        "bias": -0.002010220739525705,
+        "count": 89
+      },
+      "B": {
+        "bias": 0.001924271904397901,
+        "count": 248
+      },
+      "Ba": {
+        "bias": -0.0011413045095639727,
+        "count": 247
+      },
+      "Be": {
+        "bias": 0.0009083773629186603,
+        "count": 42
+      },
+      "Bi": {
+        "bias": 0.0015829920209524543,
+        "count": 156
+      },
+      "Br": {
+        "bias": 0.00246785241132057,
+        "count": 120
+      },
+      "C": {
+        "bias": -0.0012301087130922326,
+        "count": 343
+      },
+      "Ca": {
+        "bias": 0.0027909468534666262,
+        "count": 236
+      },
+      "Cd": {
+        "bias": -0.001971944087621954,
+        "count": 123
+      },
+      "Ce": {
+        "bias": -0.0003221224048151333,
+        "count": 140
+      },
+      "Cl": {
+        "bias": 0.0052759872855786295,
+        "count": 214
+      },
+      "Co": {
+        "bias": 0.0005274284350975949,
+        "count": 386
+      },
+      "Cr": {
+        "bias": -0.0027615765036213447,
+        "count": 181
+      },
+      "Cs": {
+        "bias": -0.0007847119927413334,
+        "count": 114
+      },
+      "Cu": {
+        "bias": -0.0012569810680505466,
+        "count": 352
+      },
+      "Dy": {
+        "bias": 0.006163820034017975,
+        "count": 78
+      },
+      "Er": {
+        "bias": 0.0018739816811146185,
+        "count": 86
+      },
+      "Eu": {
+        "bias": -0.004441758085386209,
+        "count": 57
+      },
+      "F": {
+        "bias": -0.0031952958037797462,
+        "count": 365
+      },
+      "Fe": {
+        "bias": -0.008080944443096936,
+        "count": 411
+      },
+      "Ga": {
+        "bias": -0.004260341031497217,
+        "count": 179
+      },
+      "Gd": {
+        "bias": -0.004096325274395959,
+        "count": 52
+      },
+      "Ge": {
+        "bias": 0.002049936450443426,
+        "count": 170
+      },
+      "H": {
+        "bias": -0.00013298454400956404,
+        "count": 376
+      },
+      "Hf": {
+        "bias": -0.004032143151866505,
+        "count": 85
+      },
+      "Hg": {
+        "bias": -0.0006511663800204533,
+        "count": 95
+      },
+      "Ho": {
+        "bias": 0.003455559737364001,
+        "count": 85
+      },
+      "I": {
+        "bias": 0.002555884513369862,
+        "count": 112
+      },
+      "In": {
+        "bias": -0.001149392990513652,
+        "count": 127
+      },
+      "Ir": {
+        "bias": -0.012792107910837716,
+        "count": 57
+      },
+      "K": {
+        "bias": -0.005121502874630524,
+        "count": 260
+      },
+      "La": {
+        "bias": 0.0016639168091415952,
+        "count": 167
+      },
+      "Li": {
+        "bias": -0.000579920976664395,
+        "count": 733
+      },
+      "Lu": {
+        "bias": -1.0628883924899117e-05,
+        "count": 55
+      },
+      "Mg": {
+        "bias": -0.00035327982431070614,
+        "count": 417
+      },
+      "Mn": {
+        "bias": 0.0006412714122556423,
+        "count": 420
+      },
+      "Mo": {
+        "bias": -0.008909978420774648,
+        "count": 191
+      },
+      "N": {
+        "bias": 0.009563278754665108,
+        "count": 369
+      },
+      "Na": {
+        "bias": -0.0018234601983100425,
+        "count": 292
+      },
+      "Nb": {
+        "bias": 0.0018121133571930442,
+        "count": 133
+      },
+      "Nd": {
+        "bias": 0.0027399376930773815,
+        "count": 93
+      },
+      "Ni": {
+        "bias": 0.0005568349173720403,
+        "count": 256
+      },
+      "Np": {
+        "bias": -0.06248741153668834,
+        "count": 15
+      },
+      "O": {
+        "bias": -0.0027206853062828854,
+        "count": 2418
+      },
+      "Os": {
+        "bias": 0.0067935266452657465,
+        "count": 26
+      },
+      "P": {
+        "bias": -0.0010263425333880813,
+        "count": 542
+      },
+      "Pa": {
+        "bias": 0.018140834450535874,
+        "count": 18
+      },
+      "Pb": {
+        "bias": -0.004374704523299003,
+        "count": 95
+      },
+      "Pd": {
+        "bias": 0.0013395435140709944,
+        "count": 121
+      },
+      "Pm": {
+        "bias": -0.00019351133606015475,
+        "count": 20
+      },
+      "Pr": {
+        "bias": 0.0007025250515738763,
+        "count": 97
+      },
+      "Pt": {
+        "bias": -0.0034743385942501916,
+        "count": 101
+      },
+      "Pu": {
+        "bias": -0.11966338317037674,
+        "count": 22
+      },
+      "Rb": {
+        "bias": -0.002330301116606928,
+        "count": 132
+      },
+      "Re": {
+        "bias": 0.004505865486524441,
+        "count": 43
+      },
+      "Rh": {
+        "bias": 0.002682025678345399,
+        "count": 84
+      },
+      "Ru": {
+        "bias": -0.00349900197667564,
+        "count": 80
+      },
+      "S": {
+        "bias": -0.0033059243175446924,
+        "count": 432
+      },
+      "Sb": {
+        "bias": 0.00032438629202809297,
+        "count": 181
+      },
+      "Sc": {
+        "bias": 6.348817748237314e-05,
+        "count": 88
+      },
+      "Se": {
+        "bias": -0.00046225505681553097,
+        "count": 204
+      },
+      "Si": {
+        "bias": -2.4881489680949612e-05,
+        "count": 363
+      },
+      "Sm": {
+        "bias": 0.003987837970947799,
+        "count": 105
+      },
+      "Sn": {
+        "bias": 0.0009190357129895514,
+        "count": 201
+      },
+      "Sr": {
+        "bias": 0.0014752856533200656,
+        "count": 200
+      },
+      "Ta": {
+        "bias": 0.0008563613652085631,
+        "count": 73
+      },
+      "Tb": {
+        "bias": 0.0014255390734641401,
+        "count": 88
+      },
+      "Tc": {
+        "bias": 0.0004404650349401579,
+        "count": 18
+      },
+      "Te": {
+        "bias": 0.001247381337583286,
+        "count": 170
+      },
+      "Th": {
+        "bias": -0.001601915707201219,
+        "count": 31
+      },
+      "Ti": {
+        "bias": 0.002498752636717792,
+        "count": 200
+      },
+      "Tl": {
+        "bias": -0.0020173767889040124,
+        "count": 121
+      },
+      "Tm": {
+        "bias": 0.005666714674883528,
+        "count": 54
+      },
+      "U": {
+        "bias": -0.004728713251365975,
+        "count": 91
+      },
+      "V": {
+        "bias": -0.0016766372584186575,
+        "count": 295
+      },
+      "W": {
+        "bias": 0.006838640051928064,
+        "count": 161
+      },
+      "Y": {
+        "bias": 0.0006993854795802545,
+        "count": 149
+      },
+      "Yb": {
+        "bias": -0.007157330271718155,
+        "count": 65
+      },
+      "Zn": {
+        "bias": -0.0036147912722509033,
+        "count": 222
+      },
+      "Zr": {
+        "bias": -0.000627858485695309,
+        "count": 113
+      }
+    },
+    "residual_composition_r2": 0.04054846785621813
+  },
+  "best_val_mae": 0.014802173322030836,
+  "dummy_mae": 1.0098686723625991,
+  "alignment": {
+    "mode": "atomref",
+    "scalar_offset": 0.0,
+    "elements": [
+      "Ac",
+      "Ag",
+      "Al",
+      "As",
+      "Au",
+      "B",
+      "Ba",
+      "Be",
+      "Bi",
+      "Br",
+      "C",
+      "Ca",
+      "Cd",
+      "Ce",
+      "Cl",
+      "Co",
+      "Cr",
+      "Cs",
+      "Cu",
+      "Dy",
+      "Er",
+      "Eu",
+      "F",
+      "Fe",
+      "Ga",
+      "Gd",
+      "Ge",
+      "H",
+      "Hf",
+      "Hg",
+      "Ho",
+      "I",
+      "In",
+      "Ir",
+      "K",
+      "La",
+      "Li",
+      "Lu",
+      "Mg",
+      "Mn",
+      "Mo",
+      "N",
+      "Na",
+      "Nb",
+      "Nd",
+      "Ni",
+      "Np",
+      "O",
+      "Os",
+      "P",
+      "Pa",
+      "Pb",
+      "Pd",
+      "Pm",
+      "Pr",
+      "Pt",
+      "Pu",
+      "Rb",
+      "Re",
+      "Rh",
+      "Ru",
+      "S",
+      "Sb",
+      "Sc",
+      "Se",
+      "Si",
+      "Sm",
+      "Sn",
+      "Sr",
+      "Ta",
+      "Tb",
+      "Tc",
+      "Te",
+      "Th",
+      "Ti",
+      "Tl",
+      "Tm",
+      "U",
+      "V",
+      "W",
+      "Y",
+      "Yb",
+      "Zn",
+      "Zr"
+    ],
+    "coefficients": [
+      4.124195573447502,
+      2.849365456432601,
+      3.8333341049688285,
+      4.758411927284021,
+      3.2785603959796115,
+      6.783050135754682,
+      1.9844665763267784,
+      3.814382142667078,
+      4.013783591020388,
+      1.6340810798287717,
+      9.309176099829346,
+      2.019270823098496,
+      0.923909270758021,
+      5.935510490315737,
+      1.2654719463834911,
+      6.813830751117661,
+      9.184462558884361,
+      0.9420202239993221,
+      4.142893656559066,
+      4.635000674412805,
+      4.606977546249088,
+      10.306929794733664,
+      1.2181749926286063,
+      7.910292751812716,
+      3.0987215951663125,
+      14.155449616073431,
+      4.704189658066492,
+      3.2828610289856357,
+      10.019705103986974,
+      0.3076108912520979,
+      4.6006363895852145,
+      1.5357370912041879,
+      2.7586466564219423,
+      8.857621786369078,
+      1.1796308421634707,
+      4.951449653015858,
+      1.638921470433713,
+      4.556342092015312,
+      1.6299623595482942,
+      8.639425230673165,
+      10.238075681102291,
+      8.033259767596443,
+      1.3656146960417546,
+      10.31108096879803,
+      4.813386485947317,
+      5.620139814302397,
+      13.016325162937695,
+      3.9884623835016506,
+      11.219248343160489,
+      5.600933632746518,
+      9.664788785128152,
+      3.7866686231500286,
+      5.172822088230339,
+      4.745027441159293,
+      4.816858111012727,
+      6.070503207332332,
+      14.464766849725885,
+      1.0639045153802416,
+      12.531653604060791,
+      7.34331724213845,
+      9.282001098139288,
+      3.542203293638324,
+      4.21073527841522,
+      6.362305323734807,
+      3.5617212770256055,
+      5.54848743913945,
+      4.754006544418831,
+      4.073799959823909,
+      1.697149811607364,
+      11.998073620902824,
+      4.664010059883875,
+      10.379337288469491,
+      3.2540018491416878,
+      7.438422866934951,
+      8.041826963152797,
+      2.366856947037347,
+      4.520914940522464,
+      11.39949947853145,
+      8.550438772284947,
+      11.820942902355483,
+      6.501216350416878,
+      1.5178416778642965,
+      1.2622597705421956,
+      8.614277664685485
+    ],
+    "ridge": 1e-06,
+    "fit_n": 101201,
+    "fit_residual_mae_before": 4.42284600455041,
+    "fit_residual_mae_after": 0.11131434177270354,
+    "fit_split": "inner_train_only",
+    "shuffle_seed": null
+  },
+  "head": {
+    "head_type": "mlp",
+    "hidden": 256,
+    "best_epoch": 90,
+    "epochs_run": 110,
+    "composition_feature_dim": 0
+  },
+  "backbone": "mace_mh1",
+  "mace_model": "mh-1",
+  "mace_head": "mp_pbe_refit_add",
+  "descriptor_dim": 1024,
+  "descriptor_extraction_failed": 0,
+  "n_inner_train": 101201,
+  "n_inner_val": 5000,
+  "headline_metric_split": "validation",
+  "test_evaluated": false,
+  "skip_test_eval": true,
+  "package_versions": {
+    "mace-torch": "0.3.17",
+    "e3nn": "0.4.4",
+    "torch": "2.11.0+cu130",
+    "numpy": "2.1.3"
+  },
+  "source_output_path": "results/daily/2026-12-27/kaggle_seed43_44/perf_mace_atomref_fold0_full_seed43/results.json"
+}
