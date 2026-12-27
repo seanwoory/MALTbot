@@ -257,6 +257,7 @@ def main() -> None:
         "chgnet_structure",
         "alignn",
         "mace_descriptor",
+        "mace_fold_stagea",
         # Reserved names for future true CHGNet implementations:
         "chgnet_pretrained_infer",
         "chgnet_head_finetune_freeze",
@@ -375,6 +376,7 @@ def main() -> None:
     for _key in (
         "alignment_mode", "record_mode", "cache_root", "cache_location", "mode", "backbone",
         "mace_model", "mace_head", "head_type", "descriptor_cache_root", "device",
+        "stagea_pool", "descriptor_cache_path", "matbench_data_dir",
     ):
         if _key in params:
             extras[_key] = str(params[_key])
@@ -422,6 +424,8 @@ def main() -> None:
     target_script = "scripts/run_chgnet_mp_e_form.py"
     if runner == "mace_descriptor":
         target_script = "scripts/run_mace_descriptor.py"
+    if runner == "mace_fold_stagea":
+        target_script = "scripts/run_mace_fold_stagea.py"
     if runner in {"chgnet_structure", "chgnet_pretrained_infer", "chgnet_head_finetune_freeze", "chgnet_ensemble3", "alignn"}:
         if runner == "alignn":
             target_script = "scripts/run_alignn_mp_e_form.py"
@@ -510,7 +514,7 @@ def main() -> None:
                          "descriptor_dim", "descriptor_extraction_failed",
                          "n_inner_train", "n_inner_val", "metric_split",
                          "headline_metric_split", "test_evaluated", "skip_test_eval",
-                         "package_versions"):
+                         "package_versions", "stagea"):
                 if _key in raw:
                     payload[_key] = raw[_key]
             payload["dataset_size"] = raw.get("dataset_size")
