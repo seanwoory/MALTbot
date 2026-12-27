@@ -1,0 +1,507 @@
+{
+  "experiment": "mace_none_foldstagea_n5000_seed43",
+  "task": {
+    "name": "matbench_mp_e_form"
+  },
+  "status": "success",
+  "metric": 0.12116485800466122,
+  "metric_name": "validation_MAE",
+  "metric_value": 0.12116485800466122,
+  "metric_unit": "eV/atom",
+  "fold_scores": null,
+  "mean": null,
+  "std": null,
+  "train_wall_time_sec": 182.811,
+  "dataset_size": null,
+  "num_params": null,
+  "seed": 43,
+  "model_config": "mace_none_foldstagea_n5000_seed43",
+  "note": "Fold replication stage A (held-out re-split within union-excluded pool of 79650, not official fold 1): MACE-MH-1 frozen descriptor + no alignment + MLP head, inner-train N=5000, fixed val 5000, seed 43, both test sets untouched",
+  "exp_config_path": "configs/experiments/mace_none_foldstagea_n5000_seed43.yaml",
+  "exp_params": {
+    "backbone": "mace_mh1",
+    "mace_model": "mh-1",
+    "mace_head": "mp_pbe_refit_add",
+    "head_type": "mlp",
+    "head_hidden": 256,
+    "head_epochs": 200,
+    "head_lr": 0.001,
+    "head_weight_decay": 0.0001,
+    "head_batch_size": 256,
+    "epochs": 200,
+    "lr": 0.001,
+    "batch_size": 256,
+    "freeze_backbone": true,
+    "train_pool_size": 5000,
+    "fixed_val_size": 5000,
+    "split_seed": 42,
+    "stagea_pool": "intersection_fold0_fold1",
+    "descriptor_cache_path": "data/mace_descriptor_cache/matbench_mp_e_form_mh-1_mp_pbe_refit_add.npz",
+    "matbench_data_dir": "data/matbench",
+    "alignment_mode": "none",
+    "alignment_ridge": 1e-06,
+    "strict_failures": true,
+    "max_nan_ratio": 0.0,
+    "record_mode": "never",
+    "skip_test_eval": true,
+    "cache_location": "local",
+    "early_stopping_patience": 20
+  },
+  "output_path": "results/daily/2026-12-27/fold_stagea/mace_none_foldstagea_n5000_seed43/results.json",
+  "env": {
+    "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+    "git_commit": null,
+    "torch": null,
+    "cuda_available": null,
+    "gpu_type": null
+  },
+  "effective_params": {
+    "backbone": "mace_mh1",
+    "mace_model": "mh-1",
+    "mace_head": "mp_pbe_refit_add",
+    "head_type": "mlp",
+    "head_hidden": 256,
+    "head_epochs": 200,
+    "head_lr": 0.001,
+    "head_weight_decay": 0.0001,
+    "head_batch_size": 256,
+    "epochs": 200,
+    "lr": 0.001,
+    "batch_size": 256,
+    "freeze_backbone": true,
+    "train_pool_size": 5000,
+    "fixed_val_size": 5000,
+    "split_seed": 42,
+    "stagea_pool": "intersection_fold0_fold1",
+    "descriptor_cache_path": "data/mace_descriptor_cache/matbench_mp_e_form_mh-1_mp_pbe_refit_add.npz",
+    "matbench_data_dir": "data/matbench",
+    "alignment_mode": "none",
+    "alignment_ridge": 1e-06,
+    "strict_failures": true,
+    "max_nan_ratio": 0.0,
+    "record_mode": "never",
+    "skip_test_eval": true,
+    "cache_location": "local",
+    "early_stopping_patience": 20
+  },
+  "run": {
+    "returncode": 0,
+    "stdout_tail": "stageA pool=intersection_fold0_fold1 pool_size=79650 alignment=none seed=43 validation MAE: 0.121165 (test untouched)\nWrote: results/daily/2026-12-27/fold_stagea/mace_none_foldstagea_n5000_seed43/results.json",
+    "stderr_tail": "stageA pool=intersection_fold0_fold1 pool_size=79650 alignment=none seed=43 validation MAE: 0.121165 (test untouched)\nWrote: results/daily/2026-12-27/fold_stagea/mace_none_foldstagea_n5000_seed43/results.json"
+  },
+  "metric_split": "validation",
+  "effective_config": {
+    "seed": 43,
+    "split_seed": 42,
+    "split_fold": 1,
+    "stagea_pool": "intersection_fold0_fold1",
+    "train_pool_size": 5000,
+    "fixed_val_size": 5000,
+    "alignment_mode": "none",
+    "head_type": "mlp",
+    "strict_failures": true
+  },
+  "val_metrics": {
+    "n": 5000,
+    "nan_count": 0,
+    "mae": 0.12116485800466122,
+    "rmse": 0.1991609910104492,
+    "bias": -0.009920474158864314,
+    "pearson": 0.9859000009834773,
+    "per_element_bias": {
+      "Ac": {
+        "bias": 0.10030980929143053,
+        "count": 13
+      },
+      "Ag": {
+        "bias": 0.0017697744270932356,
+        "count": 155
+      },
+      "Al": {
+        "bias": 0.008418327600250651,
+        "count": 245
+      },
+      "As": {
+        "bias": -0.055431618100736754,
+        "count": 138
+      },
+      "Au": {
+        "bias": -0.01113452578747014,
+        "count": 98
+      },
+      "B": {
+        "bias": -0.006424141282336892,
+        "count": 210
+      },
+      "Ba": {
+        "bias": -0.011822020409844492,
+        "count": 239
+      },
+      "Be": {
+        "bias": 0.11415095762562841,
+        "count": 40
+      },
+      "Bi": {
+        "bias": -0.03142160673065427,
+        "count": 160
+      },
+      "Br": {
+        "bias": -0.04493448882587818,
+        "count": 122
+      },
+      "C": {
+        "bias": -0.07756051214569265,
+        "count": 323
+      },
+      "Ca": {
+        "bias": -0.022957868902580485,
+        "count": 231
+      },
+      "Cd": {
+        "bias": -0.027920424292942413,
+        "count": 138
+      },
+      "Ce": {
+        "bias": 0.018804150077628985,
+        "count": 113
+      },
+      "Cl": {
+        "bias": 0.03467912383497959,
+        "count": 233
+      },
+      "Co": {
+        "bias": -0.029720723628816618,
+        "count": 362
+      },
+      "Cr": {
+        "bias": -0.037810830138541654,
+        "count": 206
+      },
+      "Cs": {
+        "bias": 0.024839778424385592,
+        "count": 139
+      },
+      "Cu": {
+        "bias": -0.050431828246779165,
+        "count": 342
+      },
+      "Dy": {
+        "bias": 0.0022588481996538676,
+        "count": 71
+      },
+      "Er": {
+        "bias": 0.023605174397602922,
+        "count": 63
+      },
+      "Eu": {
+        "bias": -0.14152732830609122,
+        "count": 59
+      },
+      "F": {
+        "bias": -0.012530048592826592,
+        "count": 426
+      },
+      "Fe": {
+        "bias": -0.045805408689717296,
+        "count": 409
+      },
+      "Ga": {
+        "bias": -0.0012488814953198642,
+        "count": 170
+      },
+      "Gd": {
+        "bias": -0.4946395940762307,
+        "count": 56
+      },
+      "Ge": {
+        "bias": 0.0087368716224142,
+        "count": 180
+      },
+      "H": {
+        "bias": -0.031028657928936342,
+        "count": 406
+      },
+      "Hf": {
+        "bias": -0.013835685398742133,
+        "count": 70
+      },
+      "Hg": {
+        "bias": 0.002920786124170715,
+        "count": 84
+      },
+      "Ho": {
+        "bias": 0.007378011562327387,
+        "count": 96
+      },
+      "I": {
+        "bias": 0.00951459829878832,
+        "count": 103
+      },
+      "In": {
+        "bias": 0.01001745487868882,
+        "count": 125
+      },
+      "Ir": {
+        "bias": -0.019214463181119055,
+        "count": 61
+      },
+      "K": {
+        "bias": -0.01138700433811568,
+        "count": 276
+      },
+      "La": {
+        "bias": 0.03229156694964395,
+        "count": 174
+      },
+      "Li": {
+        "bias": -0.012889316812187617,
+        "count": 708
+      },
+      "Lu": {
+        "bias": 0.061279887251701824,
+        "count": 68
+      },
+      "Mg": {
+        "bias": 0.0037950862962948173,
+        "count": 429
+      },
+      "Mn": {
+        "bias": -0.040424873987036626,
+        "count": 429
+      },
+      "Mo": {
+        "bias": -0.054208652767332006,
+        "count": 151
+      },
+      "N": {
+        "bias": -0.0452399504765703,
+        "count": 358
+      },
+      "Na": {
+        "bias": -0.0039949562296108816,
+        "count": 315
+      },
+      "Nb": {
+        "bias": 0.023213716679210898,
+        "count": 138
+      },
+      "Nd": {
+        "bias": 0.015846436023066388,
+        "count": 88
+      },
+      "Ni": {
+        "bias": -0.027308503633115155,
+        "count": 274
+      },
+      "Np": {
+        "bias": -0.0581113959763862,
+        "count": 14
+      },
+      "O": {
+        "bias": -0.02618820469913439,
+        "count": 2471
+      },
+      "Os": {
+        "bias": -0.030901378871747997,
+        "count": 31
+      },
+      "P": {
+        "bias": -0.029822870430189184,
+        "count": 528
+      },
+      "Pa": {
+        "bias": 0.07496162815737399,
+        "count": 14
+      },
+      "Pb": {
+        "bias": -0.02485525520751122,
+        "count": 93
+      },
+      "Pd": {
+        "bias": 0.05833262754493324,
+        "count": 107
+      },
+      "Pm": {
+        "bias": 0.06456801053145038,
+        "count": 16
+      },
+      "Pr": {
+        "bias": 0.01993148755843026,
+        "count": 100
+      },
+      "Pt": {
+        "bias": 0.07239909058567932,
+        "count": 84
+      },
+      "Pu": {
+        "bias": -0.1879457869871713,
+        "count": 17
+      },
+      "Rb": {
+        "bias": 0.008635603178768114,
+        "count": 164
+      },
+      "Re": {
+        "bias": -0.10038769417456642,
+        "count": 39
+      },
+      "Rh": {
+        "bias": -0.030606603908548087,
+        "count": 78
+      },
+      "Ru": {
+        "bias": 0.031829995293453345,
+        "count": 101
+      },
+      "S": {
+        "bias": -0.039002375065142515,
+        "count": 419
+      },
+      "Sb": {
+        "bias": -0.03724116244302556,
+        "count": 184
+      },
+      "Sc": {
+        "bias": 0.004499242542128278,
+        "count": 86
+      },
+      "Se": {
+        "bias": -0.049195391362187105,
+        "count": 207
+      },
+      "Si": {
+        "bias": -0.007886101994658497,
+        "count": 362
+      },
+      "Sm": {
+        "bias": 0.020909517013412898,
+        "count": 92
+      },
+      "Sn": {
+        "bias": 0.00023235653681259304,
+        "count": 198
+      },
+      "Sr": {
+        "bias": -0.030536740773601745,
+        "count": 210
+      },
+      "Ta": {
+        "bias": -0.019746632380482264,
+        "count": 91
+      },
+      "Tb": {
+        "bias": 0.03920928574731314,
+        "count": 78
+      },
+      "Tc": {
+        "bias": -0.0817349180678664,
+        "count": 23
+      },
+      "Te": {
+        "bias": -0.01403024498071843,
+        "count": 187
+      },
+      "Th": {
+        "bias": 0.02862797160691743,
+        "count": 37
+      },
+      "Ti": {
+        "bias": -0.007739709549887694,
+        "count": 215
+      },
+      "Tl": {
+        "bias": -0.027968083184379024,
+        "count": 79
+      },
+      "Tm": {
+        "bias": 0.012121352885018656,
+        "count": 56
+      },
+      "U": {
+        "bias": -0.025072255248467037,
+        "count": 91
+      },
+      "V": {
+        "bias": -0.02206088353773112,
+        "count": 269
+      },
+      "W": {
+        "bias": -0.04146879719472064,
+        "count": 139
+      },
+      "Y": {
+        "bias": -0.01406309476436797,
+        "count": 131
+      },
+      "Yb": {
+        "bias": 0.05750648801265457,
+        "count": 82
+      },
+      "Zn": {
+        "bias": -0.04811985498214349,
+        "count": 229
+      },
+      "Zr": {
+        "bias": 0.03785478731430673,
+        "count": 95
+      }
+    },
+    "residual_composition_r2": 0.17174841044938238
+  },
+  "best_val_mae": 0.12116485800466122,
+  "dummy_mae": 1.0164518588185358,
+  "alignment": {
+    "mode": "none",
+    "scalar_offset": 0.0,
+    "elements": [],
+    "coefficients": [],
+    "ridge": 1e-06,
+    "fit_n": 5000,
+    "fit_residual_mae_before": 4.479804504699287,
+    "fit_residual_mae_after": 4.479804504699287,
+    "fit_split": "inner_train_only",
+    "shuffle_seed": null
+  },
+  "head": {
+    "head_type": "mlp",
+    "hidden": 256,
+    "best_epoch": 72,
+    "epochs_run": 92,
+    "composition_feature_dim": 0
+  },
+  "backbone": "mace_mh1",
+  "mace_model": "mh-1",
+  "mace_head": "mp_pbe_refit_add",
+  "descriptor_dim": 1024,
+  "descriptor_extraction_failed": 0,
+  "n_inner_train": 5000,
+  "n_inner_val": 5000,
+  "headline_metric_split": "validation",
+  "test_evaluated": false,
+  "skip_test_eval": true,
+  "package_versions": {
+    "numpy": "2.5.5",
+    "pyyaml": "6.0.5"
+  },
+  "stagea": {
+    "pool_mode": "intersection_fold0_fold1",
+    "pool_definition": "fold0 train pool intersect fold1 train pool (all rows except fold0 test and fold1 test)",
+    "n_rows_total": 132752,
+    "fold0_test_size": 26551,
+    "fold1_test_size": 26551,
+    "pool_size": 79650,
+    "split_fold": 1,
+    "split_seed": 42,
+    "train_pool_size": 5000,
+    "fixed_val_size": 5000,
+    "selected_overlap_fold0_test": 0,
+    "selected_overlap_fold1_test": 0,
+    "cache_entries": 106201,
+    "cache_path": "data/mace_descriptor_cache/matbench_mp_e_form_mh-1_mp_pbe_refit_add.npz",
+    "dataset_sha256": "dedcb1d4ba2e3e50dbdd45ba5bc647a00e9c2bcf8f8bf556dc8e92caa39eb21f",
+    "official_fold1": false,
+    "test_used_for_selection": false,
+    "test_evaluated": false
+  },
+  "source_output_path": "results/daily/2026-12-27/fold_stagea/mace_none_foldstagea_n5000_seed43/results.json"
+}

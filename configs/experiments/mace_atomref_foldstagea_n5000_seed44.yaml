@@ -1,0 +1,37 @@
+name: mace_atomref_foldstagea_n5000_seed44
+enabled: true
+task:
+  name: matbench_mp_e_form
+  folds: ['fold_1']
+model_config: mace_atomref_foldstagea_n5000_seed44
+note: "Fold replication stage A (held-out re-split within union-excluded pool of 79650, not official fold 1): MACE-MH-1 frozen descriptor + AtomRef + MLP head, inner-train N=5000, fixed val 5000, seed 44, both test sets untouched"
+runner: mace_fold_stagea
+seed: 44
+params:
+  backbone: mace_mh1
+  mace_model: mh-1
+  mace_head: mp_pbe_refit_add
+  head_type: mlp
+  head_hidden: 256
+  head_epochs: 200
+  head_lr: 1.0e-3
+  head_weight_decay: 1.0e-4
+  head_batch_size: 256
+  epochs: 200
+  lr: 1.0e-3
+  batch_size: 256
+  freeze_backbone: true
+  train_pool_size: 5000
+  fixed_val_size: 5000
+  split_seed: 42
+  stagea_pool: intersection_fold0_fold1
+  descriptor_cache_path: data/mace_descriptor_cache/matbench_mp_e_form_mh-1_mp_pbe_refit_add.npz
+  matbench_data_dir: data/matbench
+  alignment_mode: atomref
+  alignment_ridge: 1.0e-6
+  strict_failures: true
+  max_nan_ratio: 0.0
+  record_mode: never
+  skip_test_eval: true
+  cache_location: local
+  early_stopping_patience: 20
