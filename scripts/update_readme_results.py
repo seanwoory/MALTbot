@@ -58,7 +58,7 @@ def render_table(rows):
     ]
     for r in rows:
         lines.append(
-            f"| `{r['experiment']}` | {r['mae']:.4f} | {r['date']} | {r['note']} |"
+            f"| `{r['experiment']}` | {r['mae']:.6f} | {r['date']} | {r['note']} |"
         )
     if not rows:
         lines.append("| _no successful experiments yet_ | | | |")
