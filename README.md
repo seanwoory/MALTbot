@@ -68,18 +68,18 @@ Validation MAE (eV/atom), test untouched; split protocol per experiment note. Ge
 
 > This is an internal self-assessment rubric, not an external review or validation. Scores are re-graded after every artifact-verified result; falsification deducts points. Criteria are fixed in advance and are not moved after seeing results.
 
-**Current score: internal 60/100 · external —/10 (unmeasured) (2026-12-27)** — dimension sum 62, capped at 60 by the unanalyzed pretraining-overlap (leakage) cap. Fold replication stage A (held-out re-split within the 79,650-row pool excluding both fold-0 and fold-1 test sets; not official fold 1) reproduced the alignment effect at N=5,000 over 3 seeds: AtomRef 0.019715 ± 0.000170 vs no alignment 0.118580 ± 0.002240, a 6.01x error ratio (fold 0: 5.55x), with both test sets untouched. Earlier today the H2 curve showed alignment at N=5,000 (0.020702) beating unaligned full data (0.028878), i.e. alignment is worth more than 20x the data at that level. The full-data headline stands at 0.014996 ± 0.000207 over 3 seeds (ensemble 0.014230). The bottleneck is now leakage analysis, H3 artifact persistence, and the manuscript.
+**Current score: internal 64/100 · external —/10 (unmeasured) (2026-12-27)** — dimension sum 64; the pretraining-overlap (leakage) cap is lifted, next cap is single-fold (65). Leakage stratification: 99.24% (4,962/5,000) of fixed-validation compositions occur in MPtrj, part of the MACE-MH-1 pretraining corpus. Ensemble validation MAE is 0.014081 on the overlap stratum vs 0.033620 on the 38 non-overlap compositions (mean ratio 2.4x, nominally crossing the pre-registered 2x line), but that mean is dominated by a single structure (60% of non-overlap absolute error); median absolute error ratio is 1.57x and excluding the largest error the non-overlap mean is 0.01423. The headline is therefore reported as overlap-conditional / in-distribution, not as a from-scratch leaderboard comparison; OMAT-24 overlap cannot be quantified from public lists. Full analysis: [docs/leakage_stratification_2026-12-27.md](docs/leakage_stratification_2026-12-27.md). Earlier results stand: fold replication stage A reproduced the alignment effect at N=5,000 over 3 seeds (AtomRef 0.019715 ± 0.000170 vs no alignment 0.118580 ± 0.002240, 6.01x, both test sets untouched), alignment at N=5,000 (0.020702) beats unaligned full data (0.028878, >20x data equivalence at that level), and the full-data headline is 0.014996 ± 0.000207 over 3 seeds (ensemble 0.014230). The bottleneck is now H3 artifact persistence and the manuscript.
 
 | Dimension | Score |
 |---|---:|
-| Performance | 14/20 |
+| Performance | 13/20 |
 | Novelty | 12/20 |
-| Evidence strength | 16/20 |
+| Evidence strength | 17/20 |
 | Generalization | 5/10 |
 | Reproducibility / openness | 6/10 |
 | Practical value | 5/10 |
-| Narrative / manuscript | 4/10 |
-| **Internal total (dimension sum 62, leakage cap 60)** | **60/100** |
+| Narrative / manuscript | 6/10 |
+| **Internal total** | **64/100** |
 | External validation (reported separately, not summed) | —/10 (unmeasured) |
 
 External validation is scored on a separate 10-point scale (leaderboard acceptance 3, independent reproduction 3, peer-review quality 2, citations 1, attention signals capped at 1) and reported alongside the internal score, never summed into it. Full rubric, anchors, anti-inflation caps, scoring rationale, and score history: [docs/paper_power_rubric.md](docs/paper_power_rubric.md).
