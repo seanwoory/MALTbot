@@ -49,7 +49,9 @@ Validation MAE (eV/atom), test untouched; split protocol per experiment note. Ge
 | `mace_atomref_fold0_n5000_seed43` | 0.021041 | 2026-12-17 | Seed repeat: MACE-MH-1 frozen descriptor + AtomRef + MLP head, N=5000, seed 43 (split fixed), test untouched |
 | `align_atomref_fold0_n5000` | 0.026206 | 2026-12-14 | Reference-frame scaling H2: frozen atomref, inner-train N=5000, fixed val 5000, test untouched |
 | `mace_none_fold0_full` | 0.028878 | 2026-12-27 | H2 control: MACE-MH-1 frozen descriptor, no alignment, full inner-train 101201, fixed val 5000, test untouched |
+| `fullft_atomref_fold0_n5000` | 0.031501 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=atomref, N=5000, twin of the other fullft config |
 | `mace_atomref_fold0_n1000` | 0.034620 | 2026-12-17 | Backbone comparison: MACE-MH-1 frozen descriptor + AtomRef + MLP head, inner-train N=1000, fixed val 5000, test untouched (CHGNet same-N validation MAE reference in loop_state) |
+| `fullft_atomref_fold0_n1000` | 0.035260 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=atomref, N=1000, twin of the other fullft config |
 | `mace_scalar_fold0_n5000` | 0.053352 | 2026-12-17 | Control (H1/H2): MACE-MH-1 frozen descriptor, scalar alignment, N=5000, fixed val 5000, test untouched |
 | `mace_none_fold0_n20000` | 0.085153 | 2026-12-27 | Data-equivalence none scaling n20000 |
 | `mace_none_fold0_n5000` | 0.114915 | 2026-12-17 | Control (H1/H2): MACE-MH-1 frozen descriptor, no alignment, N=5000, fixed val 5000, test untouched |
@@ -60,6 +62,8 @@ Validation MAE (eV/atom), test untouched; split protocol per experiment note. Ge
 | `mace_shuffled_atomref_fold0_n5000` | 0.143558 | 2026-12-17 | Negative control (H1): MACE-MH-1 frozen descriptor, shuffled AtomRef, N=5000, fixed val 5000, test untouched |
 | `mace_none_fold0_n1000` | 0.208543 | 2026-12-27 | Data-equivalence none scaling n1000 |
 | `chgnet_head_finetune_freeze` | 0.467452 | 2026-02-28 | CHGNet frozen backbone finetuning (ultra-fast smoke) |
+| `fullft_none_fold0_n5000` | 4.508781 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=none, N=5000, twin of the other fullft config |
+| `fullft_none_fold0_n1000` | 4.709001 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=none, N=1000, twin of the other fullft config |
 | `chgnet_pretrained_infer` | 4.754132 | 2026-02-26 | Zero-shot pretrained CHGNet inference |
 | `chgnet_full_finetune` | 4.903081 | 2026-02-28 | Full CHGNet structure finetuning (ultra-fast agile) |
 <!-- RESULTS:END -->
@@ -68,18 +72,18 @@ Validation MAE (eV/atom), test untouched; split protocol per experiment note. Ge
 
 > This is an internal self-assessment rubric, not an external review or validation. Scores are re-graded after every artifact-verified result; falsification deducts points. Criteria are fixed in advance and are not moved after seeing results.
 
-**Current score: internal 64/100 · external —/10 (unmeasured) (2026-12-27)** — dimension sum 64; the pretraining-overlap (leakage) cap is lifted, next cap is single-fold (65). Leakage stratification: 99.24% (4,962/5,000) of fixed-validation compositions occur in MPtrj, part of the MACE-MH-1 pretraining corpus. Ensemble validation MAE is 0.014081 on the overlap stratum vs 0.033620 on the 38 non-overlap compositions (mean ratio 2.4x, nominally crossing the pre-registered 2x line), but that mean is dominated by a single structure (60% of non-overlap absolute error); median absolute error ratio is 1.57x and excluding the largest error the non-overlap mean is 0.01423. The headline is therefore reported as overlap-conditional / in-distribution, not as a from-scratch leaderboard comparison; OMAT-24 overlap cannot be quantified from public lists. Full analysis: [docs/leakage_stratification_2026-12-27.md](docs/leakage_stratification_2026-12-27.md). Earlier results stand: fold replication stage A reproduced the alignment effect at N=5,000 over 3 seeds (AtomRef 0.019715 ± 0.000170 vs no alignment 0.118580 ± 0.002240, 6.01x, both test sets untouched), alignment at N=5,000 (0.020702) beats unaligned full data (0.028878, >20x data equivalence at that level), and the full-data headline is 0.014996 ± 0.000207 over 3 seeds (ensemble 0.014230). The bottleneck is now H3 artifact persistence and the manuscript.
+**Current score: internal 65/100 · external —/10 (unmeasured) (2026-12-28)** — dimension sum 66, capped at 65 by the single-fold cap. H3 destructive transfer is now artifact-verified: CHGNet full fine-tuning without alignment gives validation MAE 4.709001 (N=1,000) and 4.508781 (N=5,000), versus 0.035260 and 0.031501 for the identical twin runs with AtomRef alignment (same train/val split within each N, 5 epochs, lr 1e-5, test untouched) — unaligned full fine-tuning remains worse than the aligned frozen model at N=5,000 (0.026206), as pre-registered. This is a fixed-hyperparameter comparison, not optimally tuned fine-tuning. Leakage stratification: 99.24% (4,962/5,000) of fixed-validation compositions occur in MPtrj, part of the MACE-MH-1 pretraining corpus. Ensemble validation MAE is 0.014081 on the overlap stratum vs 0.033620 on the 38 non-overlap compositions (mean ratio 2.4x, nominally crossing the pre-registered 2x line), but that mean is dominated by a single structure (60% of non-overlap absolute error); median absolute error ratio is 1.57x and excluding the largest error the non-overlap mean is 0.01423. The headline is therefore reported as overlap-conditional / in-distribution, not as a from-scratch leaderboard comparison; OMAT-24 overlap cannot be quantified from public lists. Full analysis: [docs/leakage_stratification_2026-12-27.md](docs/leakage_stratification_2026-12-27.md). Earlier results stand: fold replication stage A reproduced the alignment effect at N=5,000 over 3 seeds (AtomRef 0.019715 ± 0.000170 vs no alignment 0.118580 ± 0.002240, 6.01x, both test sets untouched), alignment at N=5,000 (0.020702) beats unaligned full data (0.028878, >20x data equivalence at that level), and the full-data headline is 0.014996 ± 0.000207 over 3 seeds (ensemble 0.014230). The bottleneck is now the manuscript and the single final test evaluation after configuration freeze.
 
 | Dimension | Score |
 |---|---:|
 | Performance | 13/20 |
 | Novelty | 12/20 |
-| Evidence strength | 17/20 |
+| Evidence strength | 18/20 |
 | Generalization | 5/10 |
-| Reproducibility / openness | 6/10 |
+| Reproducibility / openness | 7/10 |
 | Practical value | 5/10 |
 | Narrative / manuscript | 6/10 |
-| **Internal total** | **64/100** |
+| **Internal total** | **65/100** (dimension sum 66, single-fold cap 65) |
 | External validation (reported separately, not summed) | —/10 (unmeasured) |
 
 External validation is scored on a separate 10-point scale (leaderboard acceptance 3, independent reproduction 3, peer-review quality 2, citations 1, attention signals capped at 1) and reported alongside the internal score, never summed into it. Full rubric, anchors, anti-inflation caps, scoring rationale, and score history: [docs/paper_power_rubric.md](docs/paper_power_rubric.md).

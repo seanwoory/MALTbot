@@ -82,7 +82,9 @@ Validation MAE (eV/atom), test untouched; split protocol per experiment note. Ge
 | `mace_atomref_fold0_n5000_seed43` | 0.021041 | 2026-12-17 | Seed repeat: MACE-MH-1 frozen descriptor + AtomRef + MLP head, N=5000, seed 43 (split fixed), test untouched |
 | `align_atomref_fold0_n5000` | 0.026206 | 2026-12-14 | Reference-frame scaling H2: frozen atomref, inner-train N=5000, fixed val 5000, test untouched |
 | `mace_none_fold0_full` | 0.028878 | 2026-12-27 | H2 control: MACE-MH-1 frozen descriptor, no alignment, full inner-train 101201, fixed val 5000, test untouched |
+| `fullft_atomref_fold0_n5000` | 0.031501 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=atomref, N=5000, twin of the other fullft config |
 | `mace_atomref_fold0_n1000` | 0.034620 | 2026-12-17 | Backbone comparison: MACE-MH-1 frozen descriptor + AtomRef + MLP head, inner-train N=1000, fixed val 5000, test untouched (CHGNet same-N validation MAE reference in loop_state) |
+| `fullft_atomref_fold0_n1000` | 0.035260 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=atomref, N=1000, twin of the other fullft config |
 | `mace_scalar_fold0_n5000` | 0.053352 | 2026-12-17 | Control (H1/H2): MACE-MH-1 frozen descriptor, scalar alignment, N=5000, fixed val 5000, test untouched |
 | `mace_none_fold0_n20000` | 0.085153 | 2026-12-27 | Data-equivalence none scaling n20000 |
 | `mace_none_fold0_n5000` | 0.114915 | 2026-12-17 | Control (H1/H2): MACE-MH-1 frozen descriptor, no alignment, N=5000, fixed val 5000, test untouched |
@@ -93,6 +95,8 @@ Validation MAE (eV/atom), test untouched; split protocol per experiment note. Ge
 | `mace_shuffled_atomref_fold0_n5000` | 0.143558 | 2026-12-17 | Negative control (H1): MACE-MH-1 frozen descriptor, shuffled AtomRef, N=5000, fixed val 5000, test untouched |
 | `mace_none_fold0_n1000` | 0.208543 | 2026-12-27 | Data-equivalence none scaling n1000 |
 | `chgnet_head_finetune_freeze` | 0.467452 | 2026-02-28 | CHGNet frozen backbone finetuning (ultra-fast smoke) |
+| `fullft_none_fold0_n5000` | 4.508781 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=none, N=5000, twin of the other fullft config |
+| `fullft_none_fold0_n1000` | 4.709001 | 2026-12-28 | H3 destructive transfer: full fine-tune alignment=none, N=1000, twin of the other fullft config |
 | `chgnet_pretrained_infer` | 4.754132 | 2026-02-26 | Zero-shot pretrained CHGNet inference |
 | `chgnet_full_finetune` | 4.903081 | 2026-02-28 | Full CHGNet structure finetuning (ultra-fast agile) |
 <!-- RESULTS:END -->
