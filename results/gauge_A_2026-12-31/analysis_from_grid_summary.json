@@ -1,0 +1,125 @@
+{
+  "source": "Kaggle notebookd5cb276469 Version 18 scriptVersionId=390793318 grid_summary.json (browser-read, download failed); gauge_ft_n1000_seed42 from its results.json",
+  "test_evaluated": false,
+  "runs_val_mae_by_seed42_43_44": {
+    "5000": {
+      "none_ft": [
+        4.509789846049884,
+        4.509242563902476,
+        4.5094023022285485
+      ],
+      "atomref_frozen_ft": [
+        0.0315031095229625,
+        0.03144032226186539,
+        0.03152302599652337
+      ],
+      "gauge_ft": [
+        0.03142212893036205,
+        0.03134898354309705,
+        0.03168084994189925
+      ],
+      "random_ft": [
+        0.031456508878478145,
+        0.03136784523806237,
+        0.031704852709398684
+      ],
+      "scalar_ft": [
+        0.031431005119022276,
+        0.031356252115184065,
+        0.03168704690210318
+      ]
+    },
+    "1000": {
+      "none_ft": [
+        4.708824268280604,
+        4.708912159036735,
+        4.709044146298506
+      ],
+      "atomref_frozen_ft": [
+        0.03532663844504737,
+        0.03525702401363771,
+        0.0352334136752246
+      ],
+      "gauge_ft": [
+        0.03526289437725373,
+        0.035029149517952975,
+        0.03499983513618898
+      ],
+      "random_ft": [
+        0.03531624645965388,
+        0.035052625557019185,
+        0.034973408234691784
+      ],
+      "scalar_ft": [
+        0.035270524230251954,
+        0.03504455765645214,
+        0.03501180268701023
+      ]
+    }
+  },
+  "aggregate": {
+    "none_ft|n5000": {
+      "mean": 4.509478237393636,
+      "std_ddof1": 0.00028143213958337966
+    },
+    "atomref_frozen_ft|n5000": {
+      "mean": 0.03148881926045042,
+      "std_ddof1": 4.3164054878943094e-05
+    },
+    "gauge_ft|n5000": {
+      "mean": 0.031483987471786115,
+      "std_ddof1": 0.00017436652781947513
+    },
+    "random_ft|n5000": {
+      "mean": 0.0315097356086464,
+      "std_ddof1": 0.0001746949413618716
+    },
+    "scalar_ft|n5000": {
+      "mean": 0.031491434712103174,
+      "std_ddof1": 0.000173479392301097
+    },
+    "none_ft|n1000": {
+      "mean": 4.7089268578719485,
+      "std_ddof1": 0.00011067351763924323
+    },
+    "atomref_frozen_ft|n1000": {
+      "mean": 0.03527235871130322,
+      "std_ddof1": 4.846729971327841e-05
+    },
+    "gauge_ft|n1000": {
+      "mean": 0.03509729301046523,
+      "std_ddof1": 0.0001441620364597308
+    },
+    "random_ft|n1000": {
+      "mean": 0.035114093417121614,
+      "std_ddof1": 0.00017949438847208904
+    },
+    "scalar_ft|n1000": {
+      "mean": 0.03510896152457144,
+      "std_ddof1": 0.0001408726478273596
+    }
+  },
+  "paired_n5000": {
+    "gauge_vs_frozen": {
+      "mean_diff_a_minus_b": -4.8317886643019685e-06,
+      "paired_std": 0.0001409591733678268,
+      "rel_improvement_a_vs_b": 0.0001534445805776195
+    },
+    "gauge_vs_random": {
+      "mean_diff_a_minus_b": -2.5748136860281417e-05,
+      "paired_std": 7.90498455831761e-06,
+      "rel_improvement_a_vs_b": 0.0008171486165444259
+    },
+    "gauge_vs_scalar": {
+      "mean_diff_a_minus_b": -7.44724031705631e-06,
+      "paired_std": 1.3485206830351754e-06,
+      "rel_improvement_a_vs_b": 0.00023648463098432314
+    }
+  },
+  "verdict": {
+    "KS1_method": "FAIL - gauge vs frozen rel improvement 0.015% << 10% required; method claim discarded",
+    "KS2_mechanism": "FAIL - random projection equivalent to gauge; mechanism claim discarded",
+    "KS4_composition": "FAIL - scalar equivalent to gauge; composition-subspace claim discarded",
+    "KS3_law": "not run (offset scan separate stage)"
+  }
+}
